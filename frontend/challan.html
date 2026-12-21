@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>e-Challan Notice &amp; History | ChallanKarta</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.3/dist/cdn.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <link rel="stylesheet" href="/assets/styles.css">
+  <script src="/assets/i18n.js"></script>
+  <script src="/assets/accel.js"></script>
+  <script src="/assets/common.js"></script>
+  <script src="/assets/bg3d.js"></script>
+  <script src="/assets/govbar.js" defer></script>
+</head>
+<body class="min-h-screen text-slate-100 relative overflow-x-hidden" x-data="challanApp()" x-init="init()">
+  <canvas id="challan-bg" aria-hidden="true" class="fixed inset-0 -z-10 pointer-events-none"></canvas>
+
+  <header class="sticky top-0 z-30 glass-gov-strong border-b border-violet-400/25">
+    <div class="w-full px-3 sm:px-6 lg:px-8 py-2.5 flex items-center justify-between gap-3">
+      <a href="/citizen" class="px-3.5 py-2 rounded-xl bg-slate-900/80 border border-violet-400/30 text-slate-100 text-xs font-bold hover:bg-violet-500/20">← Back to Plate Lookup</a>
+      <span class="text-sm font-extrabold text-emerald-300" data-i18n="challan_title">ChallanKarta e-Challan Verification</span>
+    </div>
+  </header>
+
+  <main id="main-content" class="w-full px-3 sm:px-6 lg:px-8 py-6 space-y-6">
+    <div x-show="errorMsg" role="alert" class="p-4 rounded-xl bg-rose-950/75 border border-rose-400/50 text-rose-100 text-sm" x-text="errorMsg"></div>
+
+    <div x-show="challan.id" class="space-y-6">
+      <section class="ck-card glass-gov rounded-2xl p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="font-mono text-sm font-extrabold text-emerald-300" x-text="challan.id"></span>
+            <span class="px-3 py-0.5 rounded-full text-xs font-bold border" :class="badgeClass(challan.status)" x-text="challan.status"></span>
+          </div>
+          <h1 class="text-2xl font-extrabold text-white mt-1" x-text="`${challan.plate} — ${challan.violation}`"></h1>
+          <p class="text-xs text-slate-300 mt-1" x-text="`${challan.fine_section} • Fine: ₹${challan.fine_amount_inr} • District: ${challan.district}`"></p>
+        </div>
+        <a :href="`/defence?challan_id=${encodeURIComponent(challan.id)}`"
+          class="px-5 py-3 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-sm font-bold text-center shadow-lg shrink-0">
+          PETITION / THIS IS WRONG
+        </a>
+      </section>
+
+      <div class="grid md:grid-cols-2 gap-6">
+        <section class="ck-card glass-gov rounded-2xl p-5 space-y-4">
+          <h2 class="text-sm font-extrabold uppercase tracking-wider text-emerald-300">Photographic Evidence &amp; Location</h2>
+          <img :src="challan.annotated_path || challan.media_path" alt="Challan photographic evidence"
+            class="w-full max-h-72 object-contain rounded-xl border border-violet-400/30 bg-slate-950">
+          <div class="text-xs text-slate-200 space-y-1.5">
+            <div><strong class="text-emerald-300">Address:</strong> <span x-text="challan.address"></span></div>
+            <div><strong class="text-emerald-300">Incident Time:</strong> <span x-text="challan.incident_datetime"></span></div>
+            <div><strong class="text-emerald-300">Issuing Officer:</strong> <span x-text="`${challan.officer_name} (${challan.officer_badge})`"></span></div>
+            <div><strong class="text-emerald-300">Issuing Device ID:</strong> <code class="px-2 py-0.5 rounded bg-slate-950 border border-violet-400/30 text-violet-200 font-mono" x-text="challan.device_fp"></code></div>
+          </div>
+          <div id="challan-map" class="h-48 rounded-xl border border-violet-400/30 z-10"></div>
+        </section>
+
+        <section class="space-y-4">
+          <div class="ck-card glass-gov rounded-2xl p-5 space-y-3">
+            <h2 class="text-sm font-extrabold uppercase tracking-wider text-emerald-300">Official Notice (English • తెలుగు • हिन्दी)</h2>
+            <div class="p-3.5 rounded-xl bg-slate-950/75 border border-violet-400/25 text-xs text-slate-100 whitespace-pre-line" x-text="challan.text_en"></div>
+            <div class="p-3.5 rounded-xl bg-emerald-950/40 border border-emerald-400/30 text-xs text-emerald-100 whitespace-pre-line" x-text="challan.text_te"></div>
+            <div x-show="challan.text_hi" class="p-3.5 rounded-xl bg-amber-950/40 border border-amber-400/30 text-xs text-amber-100 whitespace-pre-line" x-text="challan.text_hi"></div>
+          </div>
+
+          <div class="ck-card glass-gov rounded-2xl p-5 space-y-3">
+            <h2 class="text-sm font-extrabold uppercase tracking-wider text-emerald-300">Challan Status History</h2>
+            <ol class="space-y-3 border-l-2 border-emerald-400/60 pl-4">
+              <template x-for="(item, idx) in history" :key="idx">
+                <li class="text-xs space-y-0.5">
+                  <div class="flex items-center justify-between gap-2">
+                    <strong class="text-white" x-text="item.action.replace('_', ' ')"></strong>
+                    <span class="text-slate-400 tabular-nums" x-text="item.created_at"></span>
+                  </div>
+                  <div class="text-slate-300" x-text="`${item.actor_name} (${item.actor_role}) • Device: ${item.device_fp}`"></div>
+                  <div x-show="item.details?.status" class="text-emerald-300 font-bold" x-text="`Status → ${item.details.status}`"></div>
+                </li>
+              </template>
+            </ol>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    function challanApp() {
+      return {
+        challan: {},
+        history: [],
+        errorMsg: '',
+
+        async init() {
+          window.initChallanKarta3D('challan-bg');
+          const id = new URLSearchParams(window.location.search).get('id');
+          if (!id) {
+            this.errorMsg = 'Missing challan ID';
+            return;
+          }
+          const res = await fetch(`/api/public/challans/${encodeURIComponent(id)}`);
+          const data = await res.json();
+          if (!res.ok) {
+            this.errorMsg = data.detail || 'Challan not found';
+            return;
+          }
+          this.challan = data.challan;
+          this.history = data.status_history || [];
+          this.$nextTick(() => {
+            this.initMap();
+            window.ChallanKarta.animateEntrance('.ck-card');
+          });
+        },
+
+        badgeClass(s) {
+          return window.ChallanKarta.statusBadgeClass(s);
+        },
+
+        initMap() {
+          const el = document.getElementById('challan-map');
+          if (!el || typeof L === 'undefined' || !this.challan.lat) return;
+          const map = L.map(el).setView([this.challan.lat, this.challan.lng], 16);
+          L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '&copy; OpenStreetMap' }).addTo(map);
+          L.marker([this.challan.lat, this.challan.lng]).addTo(map).bindPopup(this.challan.address).openPopup();
+        },
+      };
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Emergency SOS Dispatch | ChallanKarta</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.3/dist/cdn.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+  <link rel="stylesheet" href="/assets/styles.css">
+  <script src="/assets/i18n.js"></script>
+  <script src="/assets/idb_store.js"></script>
+  <script src="/assets/accel.js"></script>
+  <script src="/assets/common.js"></script>
+  <script src="/assets/bg3d.js"></script>
+  <script src="/assets/govbar.js" defer></script>
+</head>
+<body class="min-h-screen text-slate-100 relative overflow-x-hidden" x-data="sosApp()" x-init="init()">
+  <canvas id="sos-bg" aria-hidden="true" class="fixed inset-0 -z-10 pointer-events-none"></canvas>
+
+  <header class="sticky top-0 z-30 glass-gov-strong border-b border-rose-500/40">
+    <div class="w-full px-3 sm:px-6 lg:px-8 py-2.5 flex items-center justify-between gap-3">
+      <a href="/dashboard" class="flex items-center gap-2.5 font-bold text-white min-w-0">
+        <span class="w-10 h-10 rounded-xl bg-gradient-to-br from-rose-500 to-amber-500 text-white grid place-items-center text-xs font-black shrink-0">SOS</span>
+        <div class="min-w-0">
+          <h1 class="text-base sm:text-lg font-extrabold text-white truncate">Emergency Police &amp; Traffic SOS</h1>
+          <p class="text-[11px] text-rose-300 truncate">Instant GPS + Live Video/Photo Proof Auto-Dispatched Nearby</p>
+        </div>
+      </a>
+    </div>
+  </header>
+
+  <main id="main-content" class="w-full max-w-4xl mx-auto px-3 sm:px-6 py-4 space-y-5">
+    <section x-show="!receipt" class="ck-card glass-gov rounded-2xl p-4 sm:p-6 space-y-4 border-2 border-rose-500/50">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <span class="px-3 py-1 rounded-full text-xs font-extrabold bg-rose-500/25 border border-rose-400/50 text-rose-200"
+          x-text="lat ? `✓ GPS Locked: ${lat.toFixed(5)}, ${lng.toFixed(5)}` : gpsMsg"></span>
+        <div class="flex flex-wrap items-center gap-2">
+          <label class="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-emerald-950/70 border border-emerald-400/50 text-[11px] font-extrabold text-emerald-200 cursor-pointer select-none">
+            <input type="checkbox" x-model="autoSend" @change="toggleAutoSend()" class="accent-emerald-400 w-3.5 h-3.5">
+            <span>Auto-Send (No Submit Button)</span>
+          </label>
+          <button type="button" @click="lockGps()" class="px-3 py-1.5 rounded-lg bg-slate-900 border border-rose-400/40 text-xs font-bold text-rose-200">
+            ⟳ Refresh GPS
+          </button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+        <template x-for="kind in ['Accident', 'Natural Disaster / Flood', 'Medical / Hit &amp; Run', 'Road Fire / Blockage']" :key="kind">
+          <button type="button" @click="sosType = kind"
+            :class="sosType === kind ? 'bg-rose-600 text-white border-rose-300 shadow-lg' : 'bg-slate-950/75 text-slate-200 border-violet-400/30'"
+            class="py-2.5 px-3 rounded-xl border font-extrabold transition" x-text="kind"></button>
+        </template>
+      </div>
+
+      <!-- Live Camera / Video Recording Proof -->
+      <div class="space-y-2.5">
+        <div class="relative rounded-2xl overflow-hidden bg-slate-950 border border-rose-400/40 min-h-[210px] flex items-center justify-center">
+          <video x-ref="sosVideo" autoplay playsinline muted class="w-full max-h-72 object-cover"></video>
+          <div x-show="!camActive" class="absolute inset-0 flex flex-col items-center justify-center gap-2 p-4 text-center">
+            <button type="button" @click="startCam()" class="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-extrabold shadow">
+              🎥 Open Live Camera for SOS Proof
+            </button>
+            <label class="px-4 py-2 rounded-xl bg-slate-900 border border-violet-400/40 text-slate-200 text-xs font-bold cursor-pointer">
+              Or Attach Video / Photo Proof
+              <input type="file" accept="image/*,video/*" class="sr-only" @change="attachFile($event)">
+            </label>
+          </div>
+        </div>
+        <div class="flex flex-wrap gap-2 justify-center text-xs">
+          <button type="button" x-show="camActive && !recording" @click="startRecord()" class="px-4 py-2 rounded-xl bg-rose-600 text-white font-extrabold">● Record Live Video (Max 10s)</button>
+          <button type="button" x-show="recording" @click="stopRecord()" class="px-4 py-2 rounded-xl bg-amber-400 text-slate-950 font-extrabold">■ Stop Recording (<span x-text="recSecs"></span>s)</button>
+          <button type="button" x-show="camActive && !recording" @click="snapShot()" class="px-4 py-2 rounded-xl bg-emerald-500 text-slate-950 font-extrabold">📸 Capture Instant Proof</button>
+        </div>
+        <div x-show="proofName" class="text-xs text-emerald-300 font-bold text-center" x-text="`✓ Attached Proof Ready: ${proofName}`"></div>
+      </div>
+
+      <div class="grid sm:grid-cols-2 gap-3 text-xs">
+        <input type="text" x-model="reporterName" placeholder="Your Name (optional)" class="px-3 py-2.5 rounded-xl bg-slate-950/80 border border-violet-400/35 text-white">
+        <input type="tel" x-model="reporterPhone" placeholder="Callback Mobile Number" class="px-3 py-2.5 rounded-xl bg-slate-950/80 border border-violet-400/35 text-white">
+      </div>
+      <textarea x-model="description" rows="2" placeholder="Details: e.g., Two-wheeler collision near canal bridge, ambulance needed..."
+        class="w-full px-3 py-2 rounded-xl bg-slate-950/80 border border-violet-400/35 text-xs text-white"></textarea>
+
+      <div x-show="errMsg" x-cloak class="p-3 rounded-xl bg-rose-950/80 border border-rose-400 text-rose-100 text-xs font-bold" x-text="errMsg"></div>
+
+      <div x-show="autoSend" class="p-3 rounded-xl bg-emerald-950/70 border border-emerald-400/60 text-emerald-200 text-xs font-bold text-center">
+        <span x-text="sending ? '🚨 AUTO-DISPATCHING EVIDENCE &amp; EMAILING POLICE NOW...' : '⚡ Auto-Send Enabled — Attaching/recording a video or photo immediately dispatches SOS &amp; Police email (no Submit button needed).'"></span>
+      </div>
+      <button type="button" x-show="!autoSend" @click="sendSos()" :disabled="sending"
+        class="w-full py-4 rounded-xl bg-gradient-to-r from-rose-600 via-red-600 to-amber-500 hover:from-rose-500 hover:to-amber-400 text-white font-black text-base shadow-xl transition">
+        <span x-text="sending ? 'DISPATCHING LIVE SOS...' : '🚨 SEND SOS &amp; PROOF TO NEAREST POLICE NOW'"></span>
+      </button>
+
+      <!-- Collapsible Black-Box Hands-Free Voice & 20s Demo Drawer (tucked away off main screen!) -->
+      <details class="rounded-xl bg-slate-950/75 border border-indigo-400/35 p-3 text-xs">
+        <summary class="cursor-pointer select-none font-extrabold text-indigo-200 flex items-center justify-between gap-2">
+          <span>🎙️ Black-Box Voice &amp; Crash SOS (+ 20s Presentation Demo)</span>
+          <span class="text-[10px] text-slate-400">Tap to open</span>
+        </summary>
+        <div class="pt-3 mt-2 border-t border-indigo-400/20 space-y-3">
+          <p class="text-[11px] text-slate-300">
+            Hands-Free Black-Box listens for crash sound bursts or keywords (<em>"Help"</em>, <em>"Accident"</em>, <em>"రక్షించండి"</em>),
+            auto-records a 10s rear-camera + audio clip, and dispatches Police SOS with GPS.
+          </p>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" @click="toggleHandsFree()"
+              :class="handsFreeActive ? 'bg-emerald-500 text-slate-950' : 'bg-indigo-600 hover:bg-indigo-500 text-white'"
+              class="px-3.5 py-2 rounded-xl font-extrabold">
+              <span x-text="handsFreeActive ? '🟢 Black-Box Armed (Listening...)' : '🛡️ Arm Hands-Free Black-Box (10s)'"></span>
+            </button>
+            <button type="button" @click="runBlackBoxDemo20()" :disabled="recording || sending"
+              class="px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 disabled:opacity-50 text-slate-950 font-black">
+              🎬 Run 20s Black-Box Demo (Audio + Video)
+            </button>
+            <button type="button" x-show="recording && blackBoxMode" @click="stopRecord()"
+              class="px-3.5 py-2 rounded-xl bg-rose-600 text-white font-extrabold">
+              ■ Stop &amp; Dispatch Now (<span x-text="recSecs"></span>s / <span x-text="recMaxSecs"></span>s)
+            </button>
+          </div>
+          <div x-show="handsFreeActive || blackBoxMode" class="p-2.5 rounded-lg bg-slate-900 border border-indigo-400/30 space-y-1.5">
+            <div class="flex items-center justify-between text-[11px]">
+              <span class="font-bold text-indigo-200" x-text="blackBoxStatus || 'Monitoring microphone...'"></span>
+              <span class="font-mono text-amber-300" x-text="`Audio Level: ${Math.round(micEnergy * 100)}%`"></span>
+            </div>
+            <div class="w-full h-2 rounded-full bg-slate-800 overflow-hidden">
+              <div class="h-full bg-gradient-to-r from-emerald-400 via-amber-400 to-rose-500 transition-all duration-75"
+                :style="`width: ${Math.min(100, Math.round(micEnergy * 180))}%`"></div>
+            </div>
+            <div x-show="speechTranscript" class="text-[11px] text-slate-300 truncate" x-text="`Heard: \"${speechTranscript}\"`"></div>
+          </div>
+        </div>
+      </details>
+    </section>
+
+    <!-- SOS DISPATCH RECEIPT -->
+    <section x-show="receipt" x-cloak class="ck-card glass-gov rounded-2xl p-5 sm:p-6 space-y-4 border-2 border-emerald-400">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="text-xs font-extrabold uppercase tracking-wider text-emerald-300">✓ Automatic SOS Logged &amp; AI Triaged</div>
+        <span class="px-2.5 py-1 rounded-full text-[11px] font-black border"
+          :class="receipt?.ai_analysis?.severity === 'CRITICAL' ? 'bg-rose-600/35 border-rose-400 text-rose-100' : (receipt?.ai_analysis?.severity === 'HIGH' ? 'bg-amber-500/25 border-amber-400 text-amber-100' : 'bg-emerald-500/25 border-emerald-400 text-emerald-100')"
+          x-text="`SEVERITY: ${receipt?.ai_analysis?.severity || 'HIGH'}`"></span>
+      </div>
+      <h2 class="text-xl sm:text-2xl font-black text-white" x-text="receipt?.message"></h2>
+
+      <!-- AI Accident Classification Summary -->
+      <div class="p-3.5 rounded-xl bg-slate-950/85 border border-violet-400/40 space-y-2 text-xs">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="font-extrabold text-violet-200">🤖 AI Accident Analysis</div>
+          <span class="font-mono text-[11px] text-slate-400" x-text="receipt?.sos_id"></span>
+        </div>
+        <div class="text-sm font-black text-white" x-text="receipt?.ai_analysis?.accident_type || receipt?.sos_type"></div>
+        <div class="text-slate-300" x-text="receipt?.ai_analysis?.summary || ''"></div>
+        <div class="flex flex-wrap gap-2 pt-1 text-[11px]">
+          <span class="px-2 py-0.5 rounded bg-slate-900 border border-slate-700 text-slate-200"
+            x-text="`Vehicles: ${receipt?.ai_analysis?.vehicles_detected ?? 0}`"></span>
+          <span class="px-2 py-0.5 rounded bg-slate-900 border border-slate-700 text-slate-200"
+            x-text="`Persons: ${receipt?.ai_analysis?.persons_detected ?? 0}`"></span>
+          <span x-show="receipt?.ai_analysis?.vehicle_escape_detected"
+            class="px-2 py-0.5 rounded bg-rose-600/35 border border-rose-400 text-rose-100 font-extrabold">🏃 Vehicle Escape / Fleeing Detected</span>
+          <span x-show="receipt?.ai_analysis?.fallen_person_detected"
+            class="px-2 py-0.5 rounded bg-rose-600/35 border border-rose-400 text-rose-100 font-extrabold">🧍 Fallen Person Posture</span>
+          <span x-show="receipt?.ai_analysis?.fire_detected"
+            class="px-2 py-0.5 rounded bg-rose-600/40 border border-rose-400 text-rose-100 font-extrabold">🔥 Possible Fire/Smoke</span>
+          <span x-show="receipt?.ai_analysis?.flood_detected"
+            class="px-2 py-0.5 rounded bg-sky-600/35 border border-sky-400 text-sky-100 font-extrabold">🌊 Flood / Waterlogging</span>
+        </div>
+        <div x-show="(receipt?.ai_analysis?.evidence_signals || []).length > 0" class="pt-1 space-y-0.5 text-[11px] text-slate-300">
+          <template x-for="sig in (receipt?.ai_analysis?.evidence_signals || [])" :key="sig">
+            <div x-text="`• ${sig}`"></div>
+          </template>
+        </div>
+        <div x-show="(receipt?.ai_analysis?.tools_used || []).length > 0" class="flex flex-wrap gap-1 pt-1">
+          <template x-for="t in (receipt?.ai_analysis?.tools_used || [])" :key="t">
+            <span class="px-1.5 py-0.5 rounded bg-violet-950/90 border border-violet-400/35 text-[9px] font-bold text-violet-200" x-text="t"></span>
+          </template>
+        </div>
+      </div>
+
+      <!-- DUAL TRAFFIC VIOLATIONS ALSO DETECTED -->
+      <div x-show="(receipt?.detected_violations || receipt?.ai_analysis?.detected_violations || []).length > 0"
+        class="p-3.5 rounded-xl bg-rose-950/60 border-2 border-rose-400/60 space-y-2 text-xs">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="font-black text-rose-200 uppercase text-[11px]">⚖️ Traffic Violation(s) Also Detected (Dual Action)</div>
+          <span x-show="receipt?.linked_report_id" class="font-mono text-[10px] text-rose-200" x-text="`Report: ${receipt?.linked_report_id}`"></span>
+        </div>
+        <div class="space-y-1.5">
+          <template x-for="v in (receipt?.detected_violations || receipt?.ai_analysis?.detected_violations || [])" :key="v.id">
+            <div class="p-2.5 rounded-lg bg-slate-950/80 border border-rose-400/35 flex flex-wrap items-center justify-between gap-2">
+              <div class="font-extrabold text-white" x-text="v.name"></div>
+              <div class="text-[11px] font-mono text-amber-200" x-text="v.fine_section"></div>
+            </div>
+          </template>
+        </div>
+        <div x-show="receipt?.ai_analysis?.rider_helmet_observed" class="text-[11px] text-emerald-300 font-bold">
+          ✓ Rider helmet observed — no false helmetless violation applied.
+        </div>
+      </div>
+
+      <!-- Attached Evidence Preview -->
+      <div x-show="receipt?.media_path" class="rounded-xl overflow-hidden bg-slate-950 border border-slate-700">
+        <video x-show="receipt?.media_type === 'video'" :src="receipt?.media_path" controls playsinline class="w-full max-h-72 object-contain"></video>
+        <img x-show="receipt?.media_type === 'image'" :src="receipt?.media_path" alt="SOS evidence" class="w-full max-h-72 object-contain">
+      </div>
+
+      <!-- AI Voice Briefing (Browser Speech Synthesis — English & Telugu) -->
+      <div class="p-3.5 rounded-xl bg-indigo-950/65 border border-indigo-400/45 space-y-2 text-xs">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="font-extrabold text-indigo-200">🗣️ AI Spoken Voice Briefing (Play on Speakerphone during Call)</div>
+          <div class="flex flex-wrap gap-1.5">
+            <button type="button" @click="speakBrief('en')" class="px-3 py-1 rounded-lg bg-indigo-500 hover:bg-indigo-400 text-white font-extrabold">▶ Speak EN</button>
+            <button type="button" @click="speakBrief('te')" class="px-3 py-1 rounded-lg bg-violet-600 hover:bg-violet-500 text-white font-extrabold">▶ తెలుగు</button>
+            <button type="button" x-show="speaking" @click="stopSpeak()" class="px-2.5 py-1 rounded-lg bg-slate-800 text-rose-200 font-bold">■ Stop</button>
+          </div>
+        </div>
+        <p class="text-[11px] text-indigo-100/90 leading-relaxed" x-text="receipt?.voice_script_en || ''"></p>
+      </div>
+
+      <!-- Direct Emergency Dial Buttons + Cancellable Countdown Prompt -->
+      <div class="p-4 rounded-xl bg-slate-950/85 border-2 border-rose-400/60 space-y-2.5 text-xs">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="text-rose-200 font-extrabold uppercase text-[11px]">📞 Direct Emergency Call (One-Tap Dial)</div>
+          <span x-show="dialCountdown > 0" class="px-2.5 py-0.5 rounded-full bg-rose-600 text-white font-black"
+            x-text="`Prompting Call ${pendingDial} in ${dialCountdown}s...`"></span>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <template x-for="svc in (receipt?.recommended_services || [{label:'Emergency 112',phone:'112'},{label:'Ambulance 108',phone:'108'},{label:'NHAI Toll 1033',phone:'1033'}])" :key="svc.phone">
+            <a :href="`tel:${svc.phone}`"
+              class="px-3.5 py-2 rounded-xl font-extrabold shadow transition"
+              :class="svc.phone === '112' ? 'bg-rose-600 hover:bg-rose-500 text-white' : (svc.phone === '1033' ? 'bg-amber-400 hover:bg-amber-300 text-slate-950' : 'bg-emerald-500 hover:bg-emerald-400 text-slate-950')"
+              x-text="`📞 ${svc.label}`"></a>
+          </template>
+          <a :href="`tel:${receipt?.dispatched_contact}`" class="px-3.5 py-2 rounded-xl bg-slate-800 border border-emerald-400/40 text-emerald-200 font-extrabold">
+            📞 Station Desk
+          </a>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 pt-1">
+          <button type="button" x-show="dialCountdown <= 0" @click="startDialPrompt(receipt?.primary_dial_number || '112')"
+            class="px-3 py-1 rounded-lg bg-rose-900/70 border border-rose-400/40 text-rose-100 font-bold text-[11px]">
+            ⏱ Start 5s Call Prompt (<span x-text="receipt?.primary_dial_number || '112'"></span>)
+          </button>
+          <button type="button" x-show="dialCountdown > 0" @click="cancelDialPrompt()"
+            class="px-3 py-1 rounded-lg bg-amber-400 text-slate-950 font-extrabold text-[11px]">
+            ✕ Cancel Call Prompt
+          </button>
+          <span class="text-[10px] text-slate-400">Safety note: Public emergency lines (112/108/101/1033) are never silently called by an automated bot — tap to dial directly.</span>
+        </div>
+      </div>
+
+      <!-- Highlighted Station, Toll Plaza (1033 Fuel/Crane Aid) & Petrol Pump -->
+      <div class="grid sm:grid-cols-2 gap-3 text-xs">
+        <div class="p-3.5 rounded-xl bg-slate-950/80 border border-emerald-400/35 space-y-1">
+          <div class="text-slate-400 uppercase text-[10px]">Dispatched Police / Traffic Desk</div>
+          <div class="font-extrabold text-white text-sm" x-text="receipt?.dispatched_station"></div>
+          <div class="text-emerald-300 font-bold" x-text="`${receipt?.dispatched_unit} • ${receipt?.distance_km} km away`"></div>
+          <a x-show="receipt?.map_url" :href="receipt?.map_url" target="_blank" rel="noopener"
+            class="inline-block mt-1 px-2.5 py-1 rounded bg-slate-800 text-emerald-200 font-bold text-[11px]">🗺 Open Live GPS Pin</a>
+        </div>
+        <div class="p-3.5 rounded-xl bg-amber-950/55 border-2 border-amber-400/75 space-y-1">
+          <div class="text-amber-300 uppercase font-extrabold text-[10px]">★ Highlighted Toll Plaza (1033 Fuel / Crane Aid)</div>
+          <div class="font-extrabold text-white text-sm" x-text="receipt?.nearest_toll?.name || 'Call NHAI 1033 for Highway Help'"></div>
+          <div class="text-amber-200 font-bold" x-text="receipt?.nearest_toll ? `${receipt.nearest_toll.distance_km} km away • ${receipt.nearest_toll.phone}` : '24x7 National Highway Aid'"></div>
+          <div class="text-[10px] text-amber-100/85" x-text="receipt?.nearest_pump ? `Nearest Petrol Pump: ${receipt.nearest_pump.name} (${receipt.nearest_pump.distance_km} km)` : ''"></div>
+          <div class="flex flex-wrap gap-1.5 pt-1">
+            <a :href="`tel:${receipt?.nearest_toll?.phone || '1033'}`" class="px-2.5 py-1 rounded bg-amber-400 text-slate-950 font-extrabold text-[11px]">📞 Call 1033</a>
+            <a x-show="receipt?.nearest_toll" :href="`https://www.google.com/maps/dir/?api=1&destination=${receipt?.nearest_toll?.lat},${receipt?.nearest_toll?.lng}`" target="_blank" rel="noopener"
+              class="px-2.5 py-1 rounded bg-slate-900 border border-amber-400/40 text-amber-200 font-bold text-[11px]">Navigate</a>
+          </div>
+        </div>
+      </div>
+
+      <!-- Notification Channel Status (Honest Real Status) -->
+      <div class="p-3.5 rounded-xl bg-slate-950/75 border border-slate-700/80 space-y-2 text-xs">
+        <div class="font-extrabold text-slate-200 text-[11px] uppercase">Alert Channel Status (Email / SMS / AI Voice)</div>
+        <div class="grid sm:grid-cols-3 gap-2">
+          <template x-for="ch in ['email', 'sms', 'voice_call']" :key="ch">
+            <div class="p-2.5 rounded-lg bg-slate-900/90 border border-slate-700 space-y-0.5">
+              <div class="flex items-center justify-between gap-1">
+                <span class="uppercase text-[10px] font-bold text-slate-300" x-text="ch === 'voice_call' ? 'AI Voice Call' : ch"></span>
+                <span class="px-1.5 py-0.5 rounded text-[9px] font-black"
+                  :class="statusBadgeClass(receipt?.notifications?.[ch]?.status)"
+                  x-text="receipt?.notifications?.[ch]?.status || 'NOT_CONFIGURED'"></span>
+              </div>
+              <div class="text-[10px] text-slate-400 leading-snug" x-text="receipt?.notifications?.[ch]?.detail || ''"></div>
+            </div>
+          </template>
+        </div>
+      </div>
+
+      <p x-show="receipt?.toll_aid_note" class="text-[11px] text-amber-200/90" x-text="receipt?.toll_aid_note"></p>
+      <div class="flex flex-wrap gap-2">
+        <button type="button" @click="cancelDialPrompt(); stopSpeak(); receipt = null" class="px-4 py-2 rounded-xl bg-slate-800 text-white text-xs font-bold">Send Another SOS</button>
+        <a href="/petrofill" class="px-4 py-2 rounded-xl bg-amber-400/20 border border-amber-400/50 text-amber-200 text-xs font-extrabold">★ View Nearby Toll Plazas &amp; Petrol Pumps</a>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    function sosApp() {
+      const user = window.ChallanKarta.getCitizenUser() || window.ChallanKarta.getAuthUser() || {};
+      return {
+        sosType: 'Accident',
+        description: '',
+        reporterName: user.name || '',
+        reporterPhone: user.phone || '',
+        lat: user.lat || null,
+        lng: user.lng || null,
+        gpsMsg: 'Acquiring GPS for dispatch...',
+        camStream: null,
+        camActive: false,
+        recording: false,
+        recorder: null,
+        recSecs: 0,
+        recMaxSecs: 10,
+        recTimer: null,
+        proofFile: null,
+        proofName: '',
+        sending: false,
+        errMsg: '',
+        receipt: null,
+        autoSend: localStorage.getItem('ck_auto_send_sos') !== 'false',
+        speaking: false,
+        dialCountdown: 0,
+        dialTimer: null,
+        pendingDial: '112',
+        handsFreeActive: false,
+        blackBoxMode: false,
+        blackBoxStatus: '',
+        speechRec: null,
+        speechTranscript: '',
+        micStream: null,
+        audioCtx: null,
+        micRaf: null,
+        micEnergy: 0,
+
+        init() {
+          window.initChallanKarta3D('sos-bg');
+          window.ChallanKarta.animateEntrance('.ck-card');
+          this.lockGps();
+          const params = new URLSearchParams(window.location.search);
+          const autoId = params.get('auto_id');
+          if (autoId) this.loadExistingSos(autoId);
+        },
+        toggleAutoSend() {
+          localStorage.setItem('ck_auto_send_sos', this.autoSend ? 'true' : 'false');
+        },
+        async loadExistingSos(sosId) {
+          this.sending = true;
+          try {
+            const r = await fetch(`/api/sos/${encodeURIComponent(sosId)}`);
+            if (r.ok) {
+              this.receipt = await r.json();
+              if (this.receipt.primary_dial_number) this.pendingDial = this.receipt.primary_dial_number;
+            } else {
+              this.errMsg = `Could not load auto-dispatched SOS ${sosId}`;
+            }
+          } catch (e) {
+            this.errMsg = 'Error loading SOS receipt: ' + e.message;
+          } finally {
+            this.sending = false;
+          }
+        },
+        lockGps() {
+          try {
+            const cached = JSON.parse(localStorage.getItem('ck_last_good_gps') || 'null');
+            if (cached && cached.lat && cached.lng && !this.lat) {
+              this.lat = cached.lat;
+              this.lng = cached.lng;
+              this.gpsMsg = 'Using past GPS';
+            }
+          } catch {}
+          if (!navigator.geolocation) {
+            if (!this.lat) { this.lat = 16.5787; this.lng = 82.0061; }
+            this.gpsMsg = 'GPS ready';
+            return;
+          }
+          navigator.geolocation.getCurrentPosition(
+            (p) => {
+              this.lat = p.coords.latitude;
+              this.lng = p.coords.longitude;
+              try {
+                localStorage.setItem('ck_last_good_gps', JSON.stringify({ lat: this.lat, lng: this.lng, accuracy_m: Math.round(p.coords.accuracy || 15), ts: Date.now() }));
+              } catch {}
+            },
+            () => { if (!this.lat) { this.lat = 16.5787; this.lng = 82.0061; } this.gpsMsg = 'Using past/fallback GPS'; },
+            { enableHighAccuracy: true, timeout: 6000, maximumAge: 60000 }
+          );
+        },
+        async startCam() {
+          try {
+            try {
+              this.camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: true });
+            } catch {
+              this.camStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+            }
+            this.$refs.sosVideo.srcObject = this.camStream;
+            this.camActive = true;
+            return true;
+          } catch (e) {
+            this.errMsg = 'Camera/Mic permission required: ' + e.message;
+            return false;
+          }
+        },
+        startRecord(maxSeconds = 10, autoDispatchOverride = null) {
+          if (!this.camStream) return;
+          const chunks = [];
+          this.recMaxSecs = maxSeconds;
+          try {
+            this.recorder = new MediaRecorder(this.camStream, { mimeType: 'video/webm;codecs=vp8,opus' });
+          } catch {
+            this.recorder = new MediaRecorder(this.camStream);
+          }
+          this.recorder.ondataavailable = (e) => { if (e.data.size > 0) chunks.push(e.data); };
+          this.recorder.onstop = () => {
+            clearInterval(this.recTimer); this.recording = false;
+            const secsDone = this.recSecs;
+            const wasBlackBox = this.blackBoxMode;
+            this.blackBoxMode = false;
+            this.proofFile = new File(chunks, wasBlackBox ? 'sos_blackbox.webm' : 'sos_live.webm', { type: 'video/webm' });
+            this.proofName = (wasBlackBox ? 'Black-Box Audio+Video (' : 'Live SOS Video (') + secsDone + 's)';
+            const shouldSend = autoDispatchOverride !== null ? autoDispatchOverride : this.autoSend;
+            if (shouldSend) this.sendSos();
+          };
+          this.recSecs = 0; this.recording = true;
+          this.recorder.start(250);
+          this.recTimer = setInterval(() => {
+            this.recSecs++;
+            if (this.recSecs >= this.recMaxSecs) this.stopRecord();
+          }, 1000);
+        },
+        async toggleHandsFree() {
+          if (this.handsFreeActive) {
+            this.stopHandsFree();
+            return;
+          }
+          this.errMsg = '';
+          this.handsFreeActive = true;
+          this.blackBoxStatus = 'Armed: listening for "Help / Accident / రక్షించండి" or crash impact...';
+          try {
+            this.micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            const Ctx = window.AudioContext || window.webkitAudioContext;
+            if (Ctx) {
+              this.audioCtx = new Ctx();
+              const src = this.audioCtx.createMediaStreamSource(this.micStream);
+              const analyser = this.audioCtx.createAnalyser();
+              analyser.fftSize = 512;
+              src.connect(analyser);
+              const buf = new Uint8Array(analyser.fftSize);
+              let spikeFrames = 0;
+              const tick = () => {
+                if (!this.handsFreeActive) return;
+                analyser.getByteTimeDomainData(buf);
+                let sum = 0;
+                for (let i = 0; i < buf.length; i++) {
+                  const v = (buf[i] - 128) / 128;
+                  sum += v * v;
+                }
+                const rms = Math.sqrt(sum / buf.length);
+                this.micEnergy = rms;
+                if (rms >= 0.36) {
+                  spikeFrames++;
+                  if (spikeFrames >= 2 && !this.recording && !this.sending) {
+                    this.triggerBlackBoxCapture('Crash sound energy burst detected', 10);
+                    return;
+                  }
+                } else {
+                  spikeFrames = 0;
+                }
+                this.micRaf = requestAnimationFrame(tick);
+              };
+              this.micRaf = requestAnimationFrame(tick);
+            }
+          } catch (e) {
+            this.blackBoxStatus = 'Mic audio burst unavailable: ' + e.message;
+          }
+          const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+          if (SR) {
+            const rec = new SR();
+            rec.continuous = true;
+            rec.interimResults = true;
+            rec.lang = 'en-IN';
+            rec.onresult = (ev) => {
+              let txt = '';
+              for (let i = ev.resultIndex; i < ev.results.length; i++) {
+                txt += ' ' + (ev.results[i][0]?.transcript || '');
+              }
+              this.speechTranscript = txt.trim();
+              if (/\b(help|accident|crash|sos|police|save me|bachao|rakshinchandi)\b|రక్షించండి|సహాయం|యాక్సిడెంట్/i.test(txt)) {
+                if (!this.recording && !this.sending) {
+                  this.triggerBlackBoxCapture(`Voice keyword heard: "${this.speechTranscript.slice(0, 40)}"`, 10);
+                }
+              }
+            };
+            rec.onend = () => {
+              if (this.handsFreeActive && !this.recording) {
+                try { rec.start(); } catch {}
+              }
+            };
+            try { rec.start(); this.speechRec = rec; } catch {}
+          }
+        },
+        stopHandsFree() {
+          this.handsFreeActive = false;
+          if (this.micRaf) { cancelAnimationFrame(this.micRaf); this.micRaf = null; }
+          if (this.speechRec) { try { this.speechRec.stop(); } catch {} this.speechRec = null; }
+          if (this.audioCtx) { try { this.audioCtx.close(); } catch {} this.audioCtx = null; }
+          if (this.micStream) { this.micStream.getTracks().forEach((t) => t.stop()); this.micStream = null; }
+          this.micEnergy = 0;
+        },
+        async triggerBlackBoxCapture(reason, durationSec = 10) {
+          this.stopHandsFree();
+          this.blackBoxMode = true;
+          this.blackBoxStatus = `${reason} — Capturing ${durationSec}s Audio + Video...`;
+          if (!this.description) {
+            this.description = `Black-Box Hands-Free SOS (${reason})`;
+          }
+          if ('speechSynthesis' in window) {
+            try {
+              window.speechSynthesis.cancel();
+              const u = new SpeechSynthesisUtterance(`Black-box trigger active. Recording ${durationSec} seconds emergency video and audio.`);
+              u.lang = 'en-IN';
+              window.speechSynthesis.speak(u);
+            } catch {}
+          }
+          const ok = this.camActive || await this.startCam();
+          if (ok && this.camStream) {
+            // Monitor live audio level on camStream while recording 20s/10s clip
+            try {
+              const Ctx = window.AudioContext || window.webkitAudioContext;
+              if (Ctx) {
+                this.audioCtx = new Ctx();
+                const src = this.audioCtx.createMediaStreamSource(this.camStream);
+                const an = this.audioCtx.createAnalyser();
+                an.fftSize = 256;
+                src.connect(an);
+                const buf = new Uint8Array(an.fftSize);
+                const meter = () => {
+                  if (!this.recording) { this.micEnergy = 0; return; }
+                  an.getByteTimeDomainData(buf);
+                  let s = 0;
+                  for (let i = 0; i < buf.length; i++) { const v = (buf[i] - 128) / 128; s += v * v; }
+                  this.micEnergy = Math.sqrt(s / buf.length);
+                  requestAnimationFrame(meter);
+                };
+                requestAnimationFrame(meter);
+              }
+            } catch {}
+            this.startRecord(durationSec, true);
+          } else {
+            this.blackBoxMode = false;
+            this.sendSos();
+          }
+        },
+        async runBlackBoxDemo20() {
+          this.errMsg = '';
+          await this.triggerBlackBoxCapture('20s Black-Box Demo Mode', 20);
+        },
+        stopRecord() { if (this.recorder && this.recorder.state !== 'inactive') this.recorder.stop(); },
+        snapShot() {
+          const v = this.$refs.sosVideo;
+          if (!v || !v.videoWidth) return;
+          const c = document.createElement('canvas'); c.width = v.videoWidth; c.height = v.videoHeight;
+          c.getContext('2d').drawImage(v, 0, 0);
+          c.toBlob((b) => {
+            if (b) {
+              this.proofFile = new File([b], 'sos_snap.jpg', { type: 'image/jpeg' });
+              this.proofName = 'Live SOS Snapshot';
+              if (this.autoSend) this.sendSos();
+            }
+          }, 'image/jpeg', 0.85);
+        },
+        attachFile(ev) {
+          const f = ev.target.files?.[0];
+          if (f) {
+            this.proofFile = f;
+            this.proofName = f.name;
+            if (this.autoSend) this.sendSos();
+          }
+        },
+        async sendSos() {
+          this.errMsg = ''; this.sending = true;
+          try {
+            const form = new FormData();
+            form.append('sos_type', this.sosType);
+            form.append('description', this.description);
+            form.append('lat', this.lat || 16.5787);
+            form.append('lng', this.lng || 82.0061);
+            form.append('reporter_name', this.reporterName);
+            form.append('reporter_phone', this.reporterPhone);
+            if (this.proofFile) form.append('file', this.proofFile);
+            const r = await fetch('/api/sos', { method: 'POST', headers: window.ChallanKarta.getUploadAuthHeaders(), body: form });
+            const d = await r.json();
+            if (!r.ok) { this.errMsg = d.detail || 'SOS failed'; return; }
+            this.receipt = d;
+            if (this.camStream) this.camStream.getTracks().forEach((t) => t.stop());
+            // Play optional AI spoken summary cue on receipt
+            this.$nextTick(() => { if (d.primary_dial_number) this.pendingDial = d.primary_dial_number; });
+          } catch (e) { this.errMsg = 'Network error: ' + e.message; }
+          finally { this.sending = false; }
+        },
+        statusBadgeClass(st) {
+          if (st === 'SENT' || st === 'PLACED') return 'bg-emerald-500/25 text-emerald-200';
+          if (st === 'QUEUED') return 'bg-sky-500/25 text-sky-200';
+          if (st === 'BLOCKED_SAFETY' || st === 'ERROR') return 'bg-rose-500/30 text-rose-100';
+          return 'bg-slate-700 text-slate-200';
+        },
+        speakBrief(lang) {
+          if (!('speechSynthesis' in window) || !this.receipt) return;
+          window.speechSynthesis.cancel();
+          const txt = lang === 'te' ? (this.receipt.voice_script_te || this.receipt.voice_script_en) : this.receipt.voice_script_en;
+          if (!txt) return;
+          const u = new SpeechSynthesisUtterance(txt);
+          u.lang = lang === 'te' ? 'te-IN' : 'en-IN';
+          u.rate = 0.96;
+          u.onend = () => { this.speaking = false; };
+          u.onerror = () => { this.speaking = false; };
+          this.speaking = true;
+          window.speechSynthesis.speak(u);
+        },
+        stopSpeak() {
+          if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+          this.speaking = false;
+        },
+        startDialPrompt(num) {
+          this.cancelDialPrompt();
+          this.pendingDial = String(num || '112');
+          this.dialCountdown = 5;
+          this.dialTimer = setInterval(() => {
+            this.dialCountdown--;
+            if (this.dialCountdown <= 0) {
+              this.cancelDialPrompt();
+              window.location.href = `tel:${this.pendingDial}`;
+            }
+          }, 1000);
+        },
+        cancelDialPrompt() {
+          if (this.dialTimer) { clearInterval(this.dialTimer); this.dialTimer = null; }
+          this.dialCountdown = 0;
+        },
+      };
+    }
+  </script>
+</body>
+</html>

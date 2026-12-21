@@ -1,0 +1,85 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "zone_id": "knl-konda-reddy-fort",
+        "name": "Konda Reddy Fort & Raj Vihar No-Parking Zone",
+        "district": "Kurnool",
+        "zone_type": "no_parking",
+        "applicable_violations": ["wrong_parking", "blocking_emergency"]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [78.0310, 15.8260],
+          [78.0435, 15.8260],
+          [78.0435, 15.8365],
+          [78.0310, 15.8365],
+          [78.0310, 15.8260]
+        ]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "zone_id": "knl-ggh-hospital",
+        "name": "Kurnool Govt General Hospital Emergency Corridor",
+        "district": "Kurnool",
+        "zone_type": "emergency_corridor",
+        "applicable_violations": ["wrong_parking", "blocking_emergency"]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [78.0440, 15.8180],
+          [78.0550, 15.8180],
+          [78.0550, 15.8265],
+          [78.0440, 15.8265],
+          [78.0440, 15.8180]
+        ]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "zone_id": "vja-benz-circle",
+        "name": "Benz Circle & MG Road Strict No-Parking Zone",
+        "district": "Vijayawada",
+        "zone_type": "no_parking",
+        "applicable_violations": ["wrong_parking", "blocking_emergency", "wrong_side_driving"]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [80.6420, 16.4940],
+          [80.6620, 16.4940],
+          [80.6620, 16.5120],
+          [80.6420, 16.5120],
+          [80.6420, 16.4940]
+        ]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "zone_id": "vja-pnbs-busstand",
+        "name": "Pandit Nehru Bus Station Restricted Corridor",
+        "district": "Vijayawada",
+        "zone_type": "no_parking",
+        "applicable_violations": ["wrong_parking", "blocking_emergency"]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [80.6080, 16.5040],
+          [80.6240, 16.5040],
+          [80.6240, 16.5180],
+          [80.6080, 16.5180],
+          [80.6080, 16.5040]
+        ]]
+      }
+    }
+  ]
+}

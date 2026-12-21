@@ -1,0 +1,136 @@
+{
+  "violations": [
+    {
+      "id": "helmetless_riding",
+      "name": "Riding Without Helmet",
+      "subtype": "Protective Headgear Violation",
+      "fine_section": "MV Act Sec. 129 / 194D (₹1,000)",
+      "fine_amount_inr": 1000,
+      "rules_hints": ["no helmet", "without helmet", "helmetless", "rider head uncovered", "pillion without helmet"],
+      "aliases": ["no helmet", "without helmet", "helmet missing", "pillion no helmet"],
+      "default_severity": "medium",
+      "auto_fast_track_eligible": true
+    },
+    {
+      "id": "triple_riding",
+      "name": "Triple Riding on Two-Wheeler",
+      "subtype": "Excess Pillion Passengers (3+)",
+      "fine_section": "MV Act Sec. 128 / 194C (₹1,000)",
+      "fine_amount_inr": 1000,
+      "rules_hints": ["3+ person boxes on 1 motorcycle", "triple riding", "three people on bike"],
+      "aliases": ["triple riding", "three on bike", "3 people on scooter", "overloaded bike"],
+      "default_severity": "high",
+      "auto_fast_track_eligible": true
+    },
+    {
+      "id": "wrong_side_driving",
+      "name": "Wrong-Side Driving",
+      "subtype": "Driving Against Traffic Flow",
+      "fine_section": "MV Act Sec. 184 (Dangerous Driving, ₹5,000)",
+      "fine_amount_inr": 5000,
+      "rules_hints": ["crossing lane divider", "facing opposite traffic", "wrong route", "one-way violation"],
+      "aliases": ["wrong side", "wrong route", "opposite direction", "one way violation"],
+      "default_severity": "critical",
+      "auto_fast_track_eligible": true
+    },
+    {
+      "id": "phone_use",
+      "name": "Mobile Phone Use While Driving",
+      "subtype": "Distracted Driving / Handheld Device",
+      "fine_section": "MV Act Sec. 184(c) (₹5,000)",
+      "fine_amount_inr": 5000,
+      "rules_hints": ["person holding phone near ear", "cell phone while riding", "texting while driving"],
+      "aliases": ["using phone", "mobile phone", "talking on phone", "cellphone while driving"],
+      "default_severity": "high",
+      "auto_fast_track_eligible": true
+    },
+    {
+      "id": "wrong_parking",
+      "name": "Wrong / No-Parking Violation",
+      "subtype": "Obstruction / Prohibited Zone Parking",
+      "fine_section": "MV Act Sec. 122 / 177 (₹500 - ₹1,500)",
+      "fine_amount_inr": 1000,
+      "rules_hints": ["parked on footpath", "road shoulder obstruction", "no parking zone", "blocked driveway"],
+      "aliases": ["parked in no parking zone", "no parking", "wrong parking", "footpath parking", "illegal parking"],
+      "default_severity": "medium",
+      "auto_fast_track_eligible": false
+    },
+    {
+      "id": "blocking_emergency",
+      "name": "Obstructing Emergency Vehicle",
+      "subtype": "Blocking Ambulance / Fire Tender",
+      "fine_section": "MV Act Sec. 194E (₹10,000)",
+      "fine_amount_inr": 10000,
+      "rules_hints": ["blocked ambulance", "failed to give way to emergency vehicle", "fire engine blocked"],
+      "aliases": ["blocked the ambulance", "blocking ambulance", "obstructing ambulance", "emergency lane"],
+      "default_severity": "critical",
+      "auto_fast_track_eligible": false
+    },
+    {
+      "id": "unauthorized_sticker",
+      "name": "Unauthorized / Fake MLA-MP or Official Sticker",
+      "subtype": "Misuse of MLA / MP / POLICE / GOVT Emblem",
+      "fine_section": "MV Act Sec. 177 / IPC 171 / AP Rules (₹2,000 - ₹5,000)",
+      "fine_amount_inr": 2500,
+      "rules_hints": ["fake mla sticker", "fake mp sticker", "fake police sticker", "unauthorized govt emblem", "illegal siren or beacon"],
+      "aliases": ["fake mla sticker", "fake mp sticker", "mla sticker", "mp sticker", "fake police sticker", "fake govt sticker", "unauthorized police board", "illegal beacon"],
+      "default_severity": "high",
+      "auto_fast_track_eligible": false
+    },
+    {
+      "id": "loud_silencer",
+      "name": "Modified / Loud Exhaust Silencer",
+      "subtype": "Noise Pollution & Altered Exhaust",
+      "fine_section": "MV Act Sec. 190(2) / CMVR 120 (₹10,000)",
+      "fine_amount_inr": 10000,
+      "rules_hints": ["loud silencer", "modified exhaust", "bullet pataka", "excessive noise"],
+      "aliases": ["loud silencer", "modified silencer", "noisy exhaust", "air horn", "bullet sound"],
+      "default_severity": "medium",
+      "auto_fast_track_eligible": false
+    },
+    {
+      "id": "signal_jumping",
+      "name": "Red Light / Stop Line Violation",
+      "subtype": "Traffic Signal Disobedience",
+      "fine_section": "MV Act Sec. 184 / 177 (₹1,000 - ₹5,000)",
+      "fine_amount_inr": 1000,
+      "rules_hints": ["jumped red light", "crossed stop line", "zebra crossing violation"],
+      "aliases": ["red light jump", "signal jumping", "zebra crossing", "stop line"],
+      "default_severity": "high",
+      "auto_fast_track_eligible": false
+    },
+    {
+      "id": "hit_and_run",
+      "name": "Hit & Run / Fleeing Police Check",
+      "subtype": "Collision / Fleeing Scene or Traffic Stop",
+      "fine_section": "MV Act Sec. 134 / 187 / BNS 106 (₹10,000 + FIR)",
+      "fine_amount_inr": 10000,
+      "rules_hints": ["hit and run", "fled scene", "fleeing police check", "pushed past police", "escape after impact"],
+      "aliases": ["hit and run", "hit & run", "fleeing police", "ran away after accident", "police check escape"],
+      "default_severity": "critical",
+      "auto_fast_track_eligible": false
+    },
+    {
+      "id": "rash_driving",
+      "name": "Dangerous / Rash Driving (Pushing Past Traffic)",
+      "subtype": "Unsafe Overtake / Pushing Through Check",
+      "fine_section": "MV Act Sec. 184 / 132(1) (₹5,000)",
+      "fine_amount_inr": 5000,
+      "rules_hints": ["rash driving", "pushing traffic", "disobeyed police signal", "dangerous acceleration"],
+      "aliases": ["rash driving", "dangerous driving", "pushing traffic", "failed to stop", "disobeyed police"],
+      "default_severity": "critical",
+      "auto_fast_track_eligible": false
+    },
+    {
+      "id": "unclassified_review",
+      "name": "UNCLASSIFIED — officer review",
+      "subtype": "Pending Manual Classification",
+      "fine_section": "Pending Officer Assessment",
+      "fine_amount_inr": 0,
+      "rules_hints": ["fallback catch-all when automated passes detect no explicit violation"],
+      "aliases": ["unclassified", "other violation", "officer review"],
+      "default_severity": "low",
+      "auto_fast_track_eligible": false
+    }
+  ]
+}

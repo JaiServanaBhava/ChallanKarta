@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: challankarta
+    runtime: python
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn backend.main:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips=*
+    envVars:
+      - key: CHALLANKARTA_FORCE_HTTPS
+        value: "1"
+      - key: PYTHON_VERSION
+        value: "3.11.11"

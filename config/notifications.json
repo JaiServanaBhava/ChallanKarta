@@ -1,0 +1,21 @@
+{
+  "smtp": {
+    "enabled": true,
+    "host": "",
+    "port": 587,
+    "use_tls": true,
+    "use_ssl": false,
+    "username": "",
+    "password": "",
+    "from_email": "",
+    "sos_recipients": []
+  },
+  "twilio": {
+    "enabled": false,
+    "account_sid": "",
+    "auth_token": "",
+    "from_number": "",
+    "sos_alert_phone": ""
+  },
+  "notes": "Set secrets via environment variables (SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, SMTP_FROM, SOS_ALERT_EMAILS, TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_FROM_NUMBER, SOS_ALERT_PHONE) or fill this file locally. Never commit real passwords."
+}

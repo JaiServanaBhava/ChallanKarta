@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Vehicle Details &amp; Sticker Check | ChallanKarta</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.3/dist/cdn.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+  <link rel="stylesheet" href="/assets/styles.css">
+  <script src="/assets/i18n.js"></script>
+  <script src="/assets/idb_store.js"></script>
+  <script src="/assets/accel.js"></script>
+  <script src="/assets/common.js"></script>
+  <script src="/assets/bg3d.js"></script>
+  <script src="/assets/govbar.js" defer></script>
+</head>
+<body class="min-h-screen text-slate-100 relative overflow-x-hidden" x-data="vehicleCheckApp()" x-init="init()">
+  <canvas id="veh-bg" aria-hidden="true" class="fixed inset-0 -z-10 pointer-events-none"></canvas>
+
+  <header class="sticky top-0 z-30 glass-gov-strong border-b border-violet-400/25">
+    <div class="w-full px-3 sm:px-6 lg:px-8 py-2.5 flex items-center justify-between gap-3">
+      <a href="/dashboard" class="flex items-center gap-2.5 font-bold text-white min-w-0">
+        <span class="w-10 h-10 rounded-xl bg-gradient-to-br from-violet-500 to-emerald-500 text-slate-950 grid place-items-center text-xs font-black shrink-0">CK</span>
+        <div class="min-w-0">
+          <h1 class="text-base sm:text-lg font-extrabold text-white truncate">Vehicle &amp; Sticker Verification</h1>
+          <p class="text-[11px] text-emerald-300 truncate">Live Camera, Deblur OCR &amp; Manual Number Lookup (Zero Owner PII)</p>
+        </div>
+      </a>
+    </div>
+  </header>
+
+  <main id="main-content" class="w-full max-w-5xl mx-auto px-3 sm:px-6 py-4 space-y-5">
+    <section class="ck-card glass-gov rounded-2xl p-4 sm:p-6 space-y-4">
+      <div class="grid grid-cols-3 gap-2 p-1 bg-slate-950/80 rounded-xl border border-violet-400/25" role="tablist">
+        <button type="button" @click="setTab('manual')" :class="tab === 'manual' ? 'bg-gradient-to-r from-violet-600 to-emerald-500 text-white shadow' : 'text-slate-300'"
+          class="py-2 rounded-lg text-xs sm:text-sm font-extrabold transition">⌨ Type Plate</button>
+        <button type="button" @click="setTab('upload')" :class="tab === 'upload' ? 'bg-gradient-to-r from-violet-600 to-emerald-500 text-white shadow' : 'text-slate-300'"
+          class="py-2 rounded-lg text-xs sm:text-sm font-extrabold transition">📷 Upload Photo</button>
+        <button type="button" @click="setTab('camera')" :class="tab === 'camera' ? 'bg-gradient-to-r from-violet-600 to-emerald-500 text-white shadow' : 'text-slate-300'"
+          class="py-2 rounded-lg text-xs sm:text-sm font-extrabold transition">🎥 Live Camera</button>
+      </div>
+
+      <!-- TAB 1: Manual Number Plate + Sticker Verification -->
+      <div x-show="tab === 'manual'" class="space-y-3">
+        <div class="flex flex-wrap gap-2">
+          <input type="text" x-model="plateInput" @keydown.enter="lookupManual()" placeholder="Enter Vehicle No. (e.g. RJ14AB1234, AP28AB1234, AP09PA0001)"
+            class="flex-1 min-w-[200px] px-3.5 py-2.5 rounded-xl bg-slate-950/85 border border-violet-400/40 text-sm font-mono uppercase text-white">
+          <select x-model="stickerType" class="px-3 py-2.5 rounded-xl bg-slate-950/85 border border-violet-400/40 text-xs font-bold text-white">
+            <option value="">No Sticker Check</option>
+            <option value="MLA">Check MLA Sticker</option>
+            <option value="MP">Check MP Sticker</option>
+            <option value="GOVT">Check GOVT Sticker</option>
+            <option value="POLICE">Check POLICE Sticker</option>
+          </select>
+          <button type="button" @click="lookupManual()" :disabled="busy"
+            class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-violet-600 to-emerald-500 text-white text-xs sm:text-sm font-extrabold shadow">
+            <span x-text="busy ? 'Checking...' : 'Check Vehicle &amp; Sticker →'"></span>
+          </button>
+        </div>
+        <div class="flex flex-wrap gap-1.5 text-[11px]">
+          <button type="button" @click="plateInput='RJ14AB1234'; stickerType=''; lookupManual()" class="px-2.5 py-1 rounded-lg bg-violet-950/80 border border-violet-400/35 text-violet-200 font-mono">Try RJ14AB1234 (Rajasthan)</button>
+          <button type="button" @click="plateInput='AP09PA0001'; stickerType='MP'; lookupManual()" class="px-2.5 py-1 rounded-lg bg-emerald-950/80 border border-emerald-400/40 text-emerald-200 font-mono">Try AP09PA0001 (Valid MP)</button>
+          <button type="button" @click="plateInput='AP28XX9999'; stickerType='MLA'; lookupManual()" class="px-2.5 py-1 rounded-lg bg-rose-950/80 border border-rose-400/40 text-rose-200 font-mono">Try AP28XX9999 (Fake MLA)</button>
+        </div>
+      </div>
+
+      <!-- TAB 2: Upload Plate / Sticker Photo -->
+      <div x-show="tab === 'upload'" x-cloak class="space-y-3">
+        <label class="ck-vault-box min-h-[150px] flex flex-col items-center justify-center border-2 border-dashed border-emerald-400/55 rounded-2xl p-6 cursor-pointer text-center bg-slate-950/45 hover:bg-slate-950/65">
+          <div class="text-sm sm:text-base font-extrabold text-white">Upload Vehicle Plate or Windshield Sticker Photo</div>
+          <div class="text-xs text-slate-300 mt-1">Applies Toll-Gate Wiener Motion-Deblur + Fast OCR &amp; MLA/MP Sticker Check</div>
+          <input type="file" accept="image/*" class="sr-only" @change="scanUploadedFile($event)">
+        </label>
+      </div>
+
+      <!-- TAB 3: Live Camera Scan -->
+      <div x-show="tab === 'camera'" x-cloak class="space-y-3">
+        <div class="relative rounded-2xl overflow-hidden bg-slate-950 border border-violet-400/35 min-h-[240px] flex items-center justify-center">
+          <video x-ref="camVideo" autoplay playsinline muted class="w-full max-h-80 object-cover"></video>
+          <div x-show="busy" class="ck-scan-beam"></div>
+          <div x-show="!camActive" class="absolute inset-0 grid place-items-center p-4 text-center">
+            <button type="button" @click="startCam()" class="px-5 py-2.5 rounded-xl bg-emerald-500 text-slate-950 font-extrabold text-xs shadow">
+              Enable Live Camera
+            </button>
+          </div>
+        </div>
+        <div class="flex flex-wrap gap-2 justify-center">
+          <button type="button" @click="scanCamFrame()" :disabled="!camActive || busy"
+            class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-violet-600 to-emerald-500 disabled:opacity-45 text-white text-xs font-extrabold shadow">
+            <span x-text="busy ? 'Deblurring &amp; Scanning...' : '✦ Capture &amp; Verify Plate + Sticker'"></span>
+          </button>
+          <button type="button" @click="stopCam()" x-show="camActive" class="px-4 py-2.5 rounded-xl bg-slate-800 text-white text-xs font-bold">Stop Camera</button>
+        </div>
+      </div>
+
+      <div x-show="errMsg" x-cloak class="p-3 rounded-xl bg-rose-950/75 border border-rose-400/50 text-rose-100 text-xs font-semibold" x-text="errMsg"></div>
+    </section>
+
+    <!-- RESULTS: Complete Non-PII Vehicle Specs + Sticker Check -->
+    <section x-show="vehicle || stickerResult" x-cloak class="ck-card glass-gov rounded-2xl p-4 sm:p-6 space-y-4">
+      <div x-show="deblurInfo" x-cloak class="p-2.5 rounded-xl bg-slate-950/75 border border-emerald-400/35 text-xs text-emerald-300 font-bold"
+        x-text="`✦ OCR Deblur Filter: ${deblurInfo?.filter_used || 'Standard'} (Sharpness ${deblurInfo?.blur_score || 0})`"></div>
+
+      <!-- Sticker Authenticity Alert -->
+      <div x-show="stickerResult && stickerResult.sticker_status && stickerResult.sticker_status !== 'NONE'" x-cloak
+        class="p-4 rounded-xl border-2 text-xs sm:text-sm font-bold"
+        :class="stickerResult?.sticker_status === 'AUTHENTIC' ? 'bg-emerald-950/75 border-emerald-400 text-emerald-100' : 'bg-rose-950/80 border-rose-400 text-rose-100'">
+        <div x-text="stickerResult?.sticker_status === 'AUTHENTIC' ? `✓ AUTHENTIC ${stickerResult.sticker_type} PASS VERIFIED` : `⚠ FAKE / UNAUTHORIZED ${stickerResult?.sticker_type || 'VIP'} STICKER`"></div>
+        <div class="text-xs font-normal mt-0.5" x-text="stickerResult?.reason"></div>
+      </div>
+
+      <template x-if="vehicle">
+        <div class="space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-violet-400/20">
+            <div>
+              <span class="text-[11px] uppercase font-bold text-emerald-300">Non-PII Vehicle Specifications</span>
+              <h2 class="text-2xl font-black font-mono text-white" x-text="vehicle.plate"></h2>
+            </div>
+            <span class="px-3 py-1 rounded-full text-xs font-extrabold bg-violet-500/25 border border-violet-400/45 text-violet-100" x-text="vehicle.registration_category"></span>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
+            <div class="p-3 rounded-xl bg-slate-950/70 border border-violet-400/25">
+              <div class="text-slate-400 text-[10px] uppercase">Company / Manufacturer</div>
+              <div class="font-extrabold text-white mt-0.5" x-text="vehicle.company_name"></div>
+            </div>
+            <div class="p-3 rounded-xl bg-slate-950/70 border border-violet-400/25">
+              <div class="text-slate-400 text-[10px] uppercase">Model Series</div>
+              <div class="font-extrabold text-white mt-0.5" x-text="vehicle.model_name"></div>
+            </div>
+            <div class="p-3 rounded-xl bg-slate-950/70 border border-violet-400/25">
+              <div class="text-slate-400 text-[10px] uppercase">Vehicle Type</div>
+              <div class="font-extrabold text-emerald-300 mt-0.5" x-text="vehicle.vehicle_type"></div>
+            </div>
+            <div class="p-3 rounded-xl bg-slate-950/70 border border-violet-400/25">
+              <div class="text-slate-400 text-[10px] uppercase">Mfg Year &amp; Age</div>
+              <div class="font-bold text-white mt-0.5" x-text="`${vehicle.manufacture_year} (${vehicle.vehicle_age}) • Reg ${vehicle.registration_date_est}`"></div>
+            </div>
+            <div class="p-3 rounded-xl bg-slate-950/70 border border-violet-400/25">
+              <div class="text-slate-400 text-[10px] uppercase">Registered State</div>
+              <div class="font-bold text-white mt-0.5" x-text="`${vehicle.state} (${vehicle.state_code})`"></div>
+            </div>
+            <div class="p-3 rounded-xl bg-slate-950/70 border border-violet-400/25">
+              <div class="text-slate-400 text-[10px] uppercase">RTO Office</div>
+              <div class="font-bold text-white mt-0.5" x-text="vehicle.rto_office"></div>
+            </div>
+            <div class="p-3 rounded-xl bg-slate-950/70 border border-violet-400/25">
+              <div class="text-slate-400 text-[10px] uppercase">Fuel &amp; Emission</div>
+              <div class="font-semibold text-slate-200 mt-0.5" x-text="`${vehicle.fuel_type} • ${vehicle.emission_norm}`"></div>
+            </div>
+            <div class="p-3 rounded-xl bg-slate-950/70 border border-violet-400/25">
+              <div class="text-slate-400 text-[10px] uppercase">Insurance Status</div>
+              <div class="font-bold mt-0.5" :class="vehicle.insurance_active ? 'text-emerald-300' : 'text-rose-300'"
+                x-text="`${vehicle.insurance_status} (Upto ${vehicle.insurance_valid_upto})`"></div>
+            </div>
+            <div class="p-3 rounded-xl bg-slate-950/70 border border-violet-400/25">
+              <div class="text-slate-400 text-[10px] uppercase">PUC / Fitness / Challans</div>
+              <div class="font-semibold text-slate-200 mt-0.5" x-text="`PUC: ${vehicle.puc_status} • Fit: ${vehicle.fitness_valid_upto} • ${vehicle.challan_count} Challan(s)`"></div>
+            </div>
+          </div>
+          <div class="text-[11px] text-emerald-300 font-semibold pt-1">✓ <span x-text="vehicle.privacy_note"></span></div>
+        </div>
+      </template>
+    </section>
+  </main>
+
+  <script>
+    function vehicleCheckApp() {
+      return {
+        tab: 'manual',
+        plateInput: '',
+        stickerType: '',
+        busy: false,
+        errMsg: '',
+        vehicle: null,
+        stickerResult: null,
+        deblurInfo: null,
+        camStream: null,
+        camActive: false,
+
+        init() {
+          window.initChallanKarta3D('veh-bg');
+          window.ChallanKarta.animateEntrance('.ck-card');
+        },
+        setTab(t) {
+          this.tab = t;
+          this.errMsg = '';
+          if (t !== 'camera') this.stopCam();
+        },
+        async lookupManual() {
+          const p = (this.plateInput || '').trim();
+          if (p.length < 4) { this.errMsg = 'Enter at least 4 characters of a vehicle plate.'; return; }
+          this.busy = true; this.errMsg = ''; this.deblurInfo = null;
+          try {
+            const reqs = [fetch(`/api/vehicle/basic?plate=${encodeURIComponent(p)}`)];
+            if (this.stickerType) reqs.push(fetch(`/api/vip/verify?plate=${encodeURIComponent(p)}&sticker_type=${encodeURIComponent(this.stickerType)}`));
+            const res = await Promise.all(reqs);
+            const vData = await res[0].json();
+            if (!res[0].ok) { this.errMsg = vData.detail || 'Lookup failed'; return; }
+            this.vehicle = vData;
+            this.stickerResult = res[1] && res[1].ok ? await res[1].json() : null;
+          } catch (e) {
+            this.errMsg = 'Network error: ' + e.message;
+          } finally { this.busy = false; }
+        },
+        async scanUploadedFile(ev) {
+          const f = ev.target.files?.[0];
+          ev.target.value = '';
+          if (!f) return;
+          const compressed = await window.ChallanKarta.compressImageFile(f);
+          await this.sendOcrBlob(compressed);
+        },
+        async startCam() {
+          try {
+            this.camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 } }, audio: false });
+            this.$refs.camVideo.srcObject = this.camStream;
+            this.camActive = true;
+          } catch (e) { this.errMsg = 'Camera unavailable: ' + e.message; }
+        },
+        stopCam() {
+          if (this.camStream) { this.camStream.getTracks().forEach((t) => t.stop()); this.camStream = null; }
+          this.camActive = false;
+        },
+        async scanCamFrame() {
+          const v = this.$refs.camVideo;
+          if (!v || !v.videoWidth) return;
+          const c = document.createElement('canvas');
+          c.width = v.videoWidth; c.height = v.videoHeight;
+          c.getContext('2d').drawImage(v, 0, 0);
+          const blob = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.9));
+          if (blob) await this.sendOcrBlob(blob);
+        },
+        async sendOcrBlob(blob) {
+          this.busy = true; this.errMsg = '';
+          try {
+            const form = new FormData();
+            form.append('file', blob, 'scan.jpg');
+            if (this.stickerType) form.append('sticker_hint', this.stickerType);
+            const r = await fetch('/api/vehicle/ocr', { method: 'POST', body: form });
+            const d = await r.json();
+            if (!r.ok) { this.errMsg = d.detail || 'Scan failed'; return; }
+            this.plateInput = d.plate || '';
+            this.deblurInfo = d.plate_deblur || null;
+            this.vehicle = d.vehicle_details || null;
+            this.stickerResult = d.sticker_check || null;
+            if (!d.vehicle_details && (!d.sticker_check || d.sticker_check.sticker_status === 'NONE')) {
+              this.errMsg = 'Plate or sticker not clear in image — hold camera closer or type number manually.';
+            }
+          } catch (e) { this.errMsg = 'Scan error: ' + e.message; }
+          finally { this.busy = false; }
+        },
+      };
+    }
+  </script>
+</body>
+</html>

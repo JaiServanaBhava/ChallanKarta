@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Check Vehicle Challans | ChallanKarta — Citizen Portal</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.3/dist/cdn.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+  <link rel="stylesheet" href="/assets/styles.css">
+  <script src="/assets/i18n.js"></script>
+  <script src="/assets/idb_store.js"></script>
+  <script src="/assets/accel.js"></script>
+  <script src="/assets/common.js"></script>
+  <script src="/assets/bg3d.js"></script>
+  <script src="/assets/govbar.js" defer></script>
+</head>
+<body class="min-h-screen text-slate-100 relative overflow-x-hidden" x-data="lookupApp()" x-init="init()">
+  <canvas id="lookup-bg" aria-hidden="true" class="fixed inset-0 -z-10 pointer-events-none"></canvas>
+
+  <header class="sticky top-0 z-30 glass-gov-strong border-b border-violet-400/25">
+    <div class="w-full px-3 sm:px-6 lg:px-8 py-2.5 flex flex-wrap items-center justify-between gap-3">
+      <a href="/" class="flex items-center gap-3 font-bold text-white">
+        <span class="w-10 h-10 rounded-xl bg-gradient-to-br from-violet-500 to-emerald-500 text-slate-950 grid place-items-center text-sm font-black">CK</span>
+        <span>
+          <span class="block text-base leading-tight font-extrabold" data-i18n="brand_name">ChallanKarta</span>
+          <span class="block text-[11px] font-medium text-emerald-300" data-i18n="brand_sub">AP Citizen Traffic &amp; AI e-Challan Portal</span>
+        </span>
+      </a>
+    </div>
+  </header>
+
+  <main id="main-content" class="w-full px-3 sm:px-6 lg:px-8 py-6 space-y-6">
+    <section class="ck-card ck-interactive-card ck-tilt glass-gov rounded-2xl p-6 space-y-4">
+      <div>
+        <span data-i18n="lookup_badge" class="text-xs font-bold uppercase tracking-wider text-emerald-200 bg-emerald-500/20 border border-emerald-400/40 px-3 py-1 rounded-full">Public Portal • No Login Required</span>
+        <h1 data-i18n="lookup_h1" class="text-2xl sm:text-3xl font-extrabold text-white mt-2.5">Look Up Vehicle e-Challans</h1>
+        <p data-i18n="lookup_sub" class="text-sm text-slate-300 mt-1">Enter your vehicle number plate to verify photographic evidence, GPS location, officer device audit, or file a free petition.</p>
+      </div>
+
+      <search>
+        <form @submit.prevent="searchPlate()" class="flex flex-col sm:flex-row gap-3">
+          <div class="flex-1">
+            <label for="plate-input" class="visually-hidden">Vehicle Number Plate</label>
+            <input id="plate-input" type="text" x-model="plateQuery" required minlength="3"
+              placeholder="Enter plate e.g. AP21LM5520"
+              autocapitalize="characters" spellcheck="false"
+              class="w-full px-4 py-3 rounded-xl border border-violet-400/40 bg-slate-950/75 font-mono text-base uppercase text-white placeholder-slate-400">
+          </div>
+          <button type="submit" :disabled="loading" data-i18n="lookup_btn"
+            class="px-6 py-3 rounded-xl bg-gradient-to-r from-violet-600 to-emerald-500 hover:from-violet-500 hover:to-emerald-400 text-white font-extrabold text-sm shadow-lg transition">
+            <span x-text="loading ? 'Searching...' : 'Search Challans'"></span>
+          </button>
+        </form>
+      </search>
+
+      <div class="flex flex-wrap items-center gap-2 text-xs text-slate-300">
+        <span>Try seeded plates:</span>
+        <button type="button" @click="plateQuery = 'AP21LM5520'; searchPlate()" class="px-3 py-1 rounded-full bg-violet-500/20 hover:bg-emerald-500/25 border border-violet-400/35 font-mono font-bold text-emerald-200">AP21LM5520</button>
+        <button type="button" @click="plateQuery = 'AP16LM7788'; searchPlate()" class="px-3 py-1 rounded-full bg-violet-500/20 hover:bg-emerald-500/25 border border-violet-400/35 font-mono font-bold text-emerald-200">AP16LM7788</button>
+      </div>
+    </section>
+
+    <section x-show="searched" x-cloak class="space-y-4">
+      <div class="flex items-center justify-between">
+        <h2 class="text-lg font-bold text-white" x-text="`Results for ${lastPlate} (${challans.length})`"></h2>
+      </div>
+
+      <div x-show="challans.length === 0" class="glass-gov rounded-2xl p-8 text-center text-sm text-slate-300">
+        No issued challans found for <strong class="font-mono text-emerald-300" x-text="lastPlate"></strong>.
+      </div>
+
+      <template x-for="c in challans" :key="c.id">
+        <article class="ck-card ck-interactive-card glass-gov rounded-2xl p-5 flex flex-col sm:flex-row gap-4 justify-between">
+          <div class="flex flex-col sm:flex-row gap-4">
+            <img :src="c.annotated_path || c.media_path" :alt="`Evidence for ${c.id}`" loading="lazy"
+              class="w-full sm:w-44 h-32 object-cover rounded-xl border border-violet-400/30 bg-slate-950 shrink-0">
+            <div class="space-y-1.5 text-sm">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="font-mono font-extrabold text-emerald-300" x-text="c.id"></span>
+                <span class="px-2.5 py-0.5 rounded-full text-xs font-bold border"
+                  :class="badgeClass(c.status)" x-text="c.status"></span>
+              </div>
+              <div class="font-bold text-white" x-text="c.violation"></div>
+              <div class="text-xs text-slate-300" x-text="`${c.fine_section} • Fine: ₹${c.fine_amount_inr}`"></div>
+              <div class="text-xs text-slate-300" x-text="`Location: ${c.address} (${c.district})`"></div>
+              <div class="text-xs text-violet-200 font-semibold" x-text="`Issuing Inspector: ${c.officer_name} (Badge: ${c.officer_badge})`"></div>
+              <div class="text-xs text-slate-400" x-text="`Issued: ${c.incident_datetime || c.issued_at}`"></div>
+            </div>
+          </div>
+
+          <div class="flex sm:flex-col gap-2 justify-end shrink-0">
+            <a :href="`/challan?id=${encodeURIComponent(c.id)}`"
+              class="px-4 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-bold text-center">
+              View Notice &amp; Map
+            </a>
+            <a :href="`/defence?challan_id=${encodeURIComponent(c.id)}`"
+              class="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold text-center">
+              PETITION / THIS IS WRONG
+            </a>
+          </div>
+        </article>
+      </template>
+    </section>
+  </main>
+
+  <footer class="max-w-5xl mx-auto px-4 py-6 text-center text-xs text-slate-400" data-i18n="footer_note">
+    ChallanKarta • Official Citizen Road Safety Platform for Andhra Pradesh • Zero Fees, Tamper-Evident Audit Log
+  </footer>
+
+  <script>
+    function lookupApp() {
+      return {
+        plateQuery: '',
+        lastPlate: '',
+        challans: [],
+        searched: false,
+        loading: false,
+
+        init() {
+          window.initChallanKarta3D('lookup-bg');
+          window.ChallanKarta.animateEntrance('.ck-card');
+          const p = new URLSearchParams(window.location.search).get('plate');
+          if (p) {
+            this.plateQuery = p;
+            this.searchPlate();
+          }
+        },
+
+        badgeClass(s) {
+          return window.ChallanKarta.statusBadgeClass(s);
+        },
+
+        async searchPlate() {
+          if (!this.plateQuery.trim()) return;
+          this.loading = true;
+          try {
+            const res = await fetch(`/api/public/challans?plate=${encodeURIComponent(this.plateQuery.trim())}`);
+            const data = await res.json();
+            this.lastPlate = data.plate || this.plateQuery.toUpperCase();
+            this.challans = data.challans || [];
+            this.searched = true;
+          } finally {
+            this.loading = false;
+          }
+        },
+      };
+    }
+  </script>
+</body>
+</html>

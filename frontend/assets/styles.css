@@ -1,0 +1,503 @@
+/* ChallanKarta Theme Tokens: Dark Mode (default) & Light Mode */
+:root,
+html[data-ck-theme="dark"] {
+  color-scheme: dark;
+  --ck-bg-start: #0c061c;
+  --ck-bg-mid: #170d33;
+  --ck-bg-end: #071e1b;
+  --ck-accent: #10b981;
+  --ck-accent-2: #a855f7;
+  --ck-surface: rgba(20, 13, 44, 0.72);
+  --ck-surface-strong: rgba(15, 10, 34, 0.88);
+  --ck-border: rgba(167, 139, 250, 0.28);
+  --ck-border-emerald: rgba(52, 211, 153, 0.32);
+  --ck-text: #f8fafc;
+  --ck-text-muted: #cbd5e1;
+}
+
+/* Crisp Daylight Frosted Glass Light Theme */
+html[data-ck-theme="light"] {
+  color-scheme: light;
+  --ck-bg-start: #eef2ff;
+  --ck-bg-mid: #f5f3ff;
+  --ck-bg-end: #ecfdf5;
+  --ck-accent: #059669;
+  --ck-accent-2: #7c3aed;
+  --ck-surface: rgba(255, 255, 255, 0.78);
+  --ck-surface-strong: rgba(255, 255, 255, 0.94);
+  --ck-border: rgba(124, 58, 237, 0.22);
+  --ck-border-emerald: rgba(5, 150, 105, 0.28);
+  --ck-text: #0f172a;
+  --ck-text-muted: #334155;
+}
+html[data-ck-theme="light"] body {
+  background: radial-gradient(circle at 12% 15%, rgba(124, 58, 237, 0.16), transparent 44%),
+              radial-gradient(circle at 88% 20%, rgba(16, 185, 129, 0.18), transparent 42%),
+              linear-gradient(135deg, var(--ck-bg-start) 0%, var(--ck-bg-mid) 52%, var(--ck-bg-end) 100%);
+  color: #0f172a;
+}
+html[data-ck-theme="light"] .glass-gov,
+html[data-ck-theme="light"] .glass-gov-strong {
+  box-shadow: 0 18px 42px -18px rgba(30, 27, 75, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  color: #0f172a;
+}
+html[data-ck-theme="light"] :where(.text-white, .text-slate-100, .text-slate-200) { color: #0f172a !important; }
+html[data-ck-theme="light"] :where(.text-slate-300, .text-slate-400) { color: #334155 !important; }
+html[data-ck-theme="light"] .text-emerald-300,
+html[data-ck-theme="light"] .text-emerald-200 { color: #047857 !important; }
+html[data-ck-theme="light"] .text-violet-300,
+html[data-ck-theme="light"] .text-violet-200 { color: #6d28d9 !important; }
+html[data-ck-theme="light"] :where(.bg-slate-950\/80, .bg-slate-950\/75, .bg-slate-950\/70, .bg-slate-950\/65, .bg-slate-950\/85, .bg-slate-950\/95, .bg-slate-950\/45, .bg-slate-950\/50, .bg-slate-900, .bg-slate-900\/95, .bg-slate-900\/75, .bg-slate-800) {
+  background-color: rgba(248, 250, 252, 0.88) !important;
+  color: #0f172a !important;
+}
+html[data-ck-theme="light"] :where(input, select, textarea) {
+  background-color: rgba(255, 255, 255, 0.96) !important;
+  color: #0f172a !important;
+  border-color: rgba(124, 58, 237, 0.35) !important;
+}
+html[data-ck-theme="light"] .bg-gradient-to-r.from-violet-600,
+html[data-ck-theme="light"] .bg-gradient-to-r.from-violet-600\/85 {
+  color: #ffffff !important;
+}
+html[data-ck-theme="light"] .ck-meter { background: rgba(226, 232, 240, 0.9); }
+
+/* Font scaling (A- / A / A+ / A++) honoring rem units */
+html[data-font-scale="90"] { font-size: 90%; }
+html[data-font-scale="100"] { font-size: 100%; }
+html[data-font-scale="115"] { font-size: 115%; }
+html[data-font-scale="125"] { font-size: 125%; }
+
+body {
+  line-height: 1.5;
+  color: var(--ck-text);
+  background: radial-gradient(circle at 12% 15%, rgba(168, 85, 247, 0.24), transparent 42%),
+              radial-gradient(circle at 88% 20%, rgba(16, 185, 129, 0.20), transparent 40%),
+              linear-gradient(135deg, var(--ck-bg-start) 0%, var(--ck-bg-mid) 52%, var(--ck-bg-end) 100%);
+  background-attachment: fixed;
+  overflow-wrap: break-word;
+}
+
+/* Readable spacing accessibility toggle (WCAG 1.4.12) */
+html.ck-readable-spacing body {
+  line-height: 1.75;
+  letter-spacing: 0.04em;
+  word-spacing: 0.1em;
+}
+
+/* High contrast accessibility mode */
+html.ck-high-contrast body {
+  background: #000000 !important;
+  color: #ffffff !important;
+}
+html.ck-high-contrast .glass-gov,
+html.ck-high-contrast .glass-gov-strong,
+html.ck-high-contrast .glass-light,
+html.ck-high-contrast .glass-dark {
+  background: #09090b !important;
+  backdrop-filter: none !important;
+  border: 2px solid #34d399 !important;
+  box-shadow: none !important;
+}
+html.ck-high-contrast :where(p, span, div, label, td, th) {
+  color: #ffffff;
+}
+html.ck-high-contrast :where(input, select, textarea) {
+  background: #000000 !important;
+  color: #ffffff !important;
+  border: 2px solid #fde047 !important;
+}
+
+/* Official Glassmorphism Surfaces */
+.glass-gov,
+.glass-light,
+.glass-dark {
+  background: var(--ck-surface);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  border: 1px solid var(--ck-border);
+  box-shadow:
+    0 18px 45px -18px rgba(0, 0, 0, 0.65),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.glass-gov-strong {
+  background: var(--ck-surface-strong);
+  backdrop-filter: blur(22px) saturate(150%);
+  -webkit-backdrop-filter: blur(22px) saturate(150%);
+  border: 1px solid var(--ck-border-emerald);
+  box-shadow: 0 22px 50px -18px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+
+/* Luminous hover micro-interaction (only when motion allowed) */
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.ck-reduce-motion) .ck-interactive-card:hover {
+    border-color: rgba(52, 211, 153, 0.52);
+    box-shadow:
+      0 24px 55px -16px rgba(16, 185, 129, 0.22),
+      0 12px 30px -12px rgba(168, 85, 247, 0.26),
+      inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  }
+}
+
+/* Smooth 3D perspective tilt wrapper */
+.ck-tilt {
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+
+/* Native <dialog> top-layer scroll containment per Modern Web Guidance */
+dialog:modal {
+  overscroll-behavior: contain;
+}
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background: rgba(8, 4, 20, 0.74);
+  backdrop-filter: blur(8px);
+}
+
+/* Accessible focus ring (WCAG 2.4.7) */
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 3px solid #34d399;
+  outline-offset: 2px;
+}
+
+/* Visually hidden + Skip link reveal */
+.visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}
+
+.skip-link:focus-within,
+.skip-link:focus {
+  position: fixed;
+  top: 0.75rem;
+  left: 0.75rem;
+  z-index: 100;
+  padding: 0.65rem 1.1rem;
+  border-radius: 0.75rem;
+  background: #10b981;
+  color: #041714;
+  font-weight: 800;
+  text-decoration: none;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.45);
+}
+
+/* Balanced typography */
+h1, h2, th {
+  text-wrap: balance;
+}
+p {
+  text-wrap: pretty;
+}
+
+/* Smooth scrolling (opt-in when motion is not reduced) */
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.ck-reduce-motion) {
+    scroll-behavior: smooth;
+  }
+}
+
+/* Responsive data table container */
+.table-wrapper {
+  overflow: auto;
+  max-inline-size: 100%;
+  container-type: inline-size;
+}
+.table-wrapper thead th {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 2;
+}
+
+@container (width < 680px) {
+  .ck-responsive-table table,
+  .ck-responsive-table thead,
+  .ck-responsive-table tbody,
+  .ck-responsive-table tr,
+  .ck-responsive-table th,
+  .ck-responsive-table td {
+    display: block;
+  }
+  .ck-responsive-table thead {
+    display: none;
+  }
+  .ck-responsive-table tbody tr {
+    margin-block-end: 1rem;
+    padding: 0.85rem;
+    border-radius: 0.9rem;
+    border: 1px solid var(--ck-border);
+    background: rgba(25, 16, 52, 0.65);
+  }
+  .ck-responsive-table td {
+    padding: 0.35rem 0;
+    border: none !important;
+  }
+  .ck-responsive-table td[data-label]::before {
+    content: attr(data-label) ": ";
+    font-weight: 700;
+    color: #a7f3d0;
+    margin-inline-end: 0.35rem;
+  }
+}
+
+/* Minimum touch target on coarse pointers (no fixed height on text elements) */
+@media (pointer: coarse) {
+  button, a.ck-btn, input, select {
+    min-block-size: 44px;
+  }
+}
+
+/* Skeleton shimmer (gentler under reduced motion) */
+.skeleton {
+  background: linear-gradient(90deg, rgba(167, 139, 250, 0.14) 25%, rgba(52, 211, 153, 0.24) 50%, rgba(167, 139, 250, 0.14) 75%);
+  background-size: 200% 100%;
+  animation: ckShimmer 1.6s infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation-duration: 12s;
+  }
+}
+html.ck-reduce-motion .skeleton {
+  animation: none;
+}
+
+@keyframes ckShimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+/* Tabular numbers for live IST clock & counters */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Accessible Left Navigation Drawer (<dialog> + scroll-snap per Modern Web Guidance) */
+.ck-drawer {
+  --drawer-width: min(21rem, 84dvw, 100dvw - 24px);
+  --drawer-backdrop: 0;
+  inset: 0;
+  width: auto;
+  height: auto;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  overflow: visible;
+}
+.ck-drawer::backdrop {
+  background: rgba(6, 3, 18, 0.78);
+  opacity: calc(var(--drawer-backdrop));
+  backdrop-filter: blur(6px);
+}
+.ck-drawer-scroller {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--drawer-width) 100%;
+  overflow-x: scroll;
+  overscroll-behavior: none;
+  scrollbar-width: none;
+  scroll-snap-type: x mandatory;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.ck-reduce-motion) .ck-drawer-scroller {
+    scroll-behavior: smooth;
+  }
+}
+.ck-drawer-scroller::after {
+  content: '';
+  scroll-snap-align: end;
+  scroll-initial-target: nearest;
+}
+.ck-drawer-sheet {
+  display: flex;
+  flex-direction: column;
+  height: 100svh;
+  overflow-y: auto;
+  scroll-snap-align: start;
+  scrollbar-width: none;
+}
+
+@supports (animation-timeline: scroll()) {
+  .ck-drawer {
+    timeline-scope: --ck-drawer-fade;
+    animation: ck-fade-backdrop linear both;
+    animation-timeline: --ck-drawer-fade;
+  }
+  .ck-drawer-scroller {
+    scroll-timeline: --ck-drawer-fade x;
+  }
+  @property --drawer-backdrop {
+    syntax: '<number>';
+    inherits: true;
+    initial-value: 0;
+  }
+  @keyframes ck-fade-backdrop {
+    0% { --drawer-backdrop: 1; }
+    100% { --drawer-backdrop: 0; }
+  }
+}
+
+/* 3D Upload Vault & Photo-Into-Box Animations */
+.ck-vault-3d {
+  perspective: 1100px;
+}
+.ck-vault-box {
+  transform-style: preserve-3d;
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.25s ease, box-shadow 0.3s ease;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.ck-reduce-motion) .ck-vault-box.is-dragging {
+    transform: rotateX(4deg) scale(1.015);
+    box-shadow: 0 0 40px rgba(16, 185, 129, 0.38), inset 0 0 28px rgba(168, 85, 247, 0.25);
+  }
+  html:not(.ck-reduce-motion) .ck-fly-into-box {
+    animation: ckFlyIntoBox 0.72s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  }
+  html:not(.ck-reduce-motion) .ck-radar-ping {
+    animation: ckRadarPulse 2.4s cubic-bezier(0, 0, 0.2, 1) infinite;
+  }
+}
+@keyframes ckFlyIntoBox {
+  0% {
+    opacity: 0;
+    transform: translateY(-48px) scale(1.18) rotateX(18deg);
+    filter: drop-shadow(0 20px 25px rgba(16, 185, 129, 0.5));
+  }
+  65% {
+    opacity: 1;
+    transform: translateY(4px) scale(0.96) rotateX(-4deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1) rotateX(0deg);
+  }
+}
+@keyframes ckRadarPulse {
+  0% { transform: scale(0.95); opacity: 0.75; }
+  75%, 100% { transform: scale(1.75); opacity: 0; }
+}
+
+/* Sleek Modern Purple/Emerald Scrollbars */
+.ck-scroll,
+body {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(16, 185, 129, 0.55) rgba(15, 10, 34, 0.5);
+}
+.ck-scroll::-webkit-scrollbar,
+body::-webkit-scrollbar {
+  width: 9px;
+  height: 9px;
+}
+.ck-scroll::-webkit-scrollbar-track,
+body::-webkit-scrollbar-track {
+  background: rgba(15, 10, 34, 0.6);
+}
+.ck-scroll::-webkit-scrollbar-thumb,
+body::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, rgba(168, 85, 247, 0.8), rgba(16, 185, 129, 0.85));
+  border-radius: 9999px;
+  border: 2px solid rgba(15, 10, 34, 0.75);
+}
+
+/* Modern Progress Meters */
+.ck-meter {
+  position: relative;
+  height: 10px;
+  border-radius: 9999px;
+  background: rgba(15, 10, 34, 0.9);
+  border: 1px solid rgba(167, 139, 250, 0.25);
+  overflow: hidden;
+}
+.ck-meter-fill {
+  height: 100%;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, #a855f7 0%, #34d399 100%);
+  box-shadow: 0 0 12px rgba(52, 211, 153, 0.45);
+  transition: width 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* 3D Animated & Attractive AP District Selector Dropdown */
+.ck-3d-dd {
+  position: relative;
+  perspective: 1100px;
+}
+.ck-3d-dd-btn {
+  transform-style: preserve-3d;
+  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease, border-color 0.25s ease;
+}
+.ck-3d-dd-btn:hover {
+  transform: translateY(-1px) rotateX(4deg);
+  box-shadow: 0 10px 26px -10px rgba(52, 211, 153, 0.55);
+}
+.ck-3d-dd-panel {
+  transform-origin: top center;
+  animation: ckFlipDrop3D 0.34s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  box-shadow: 0 24px 48px -12px rgba(5, 3, 18, 0.92), 0 0 28px rgba(139, 92, 246, 0.3);
+  backdrop-filter: blur(22px);
+}
+.ck-3d-dd-item {
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.18s ease, box-shadow 0.18s ease;
+}
+.ck-3d-dd-item:hover {
+  transform: translateX(5px) translateZ(8px);
+  box-shadow: inset 3px 0 0 #34d399;
+}
+@keyframes ckFlipDrop3D {
+  0% {
+    opacity: 0;
+    transform: perspective(900px) rotateX(-24deg) translateY(-10px) scale(0.96);
+  }
+  70% {
+    opacity: 1;
+    transform: perspective(900px) rotateX(3deg) translateY(2px) scale(1.01);
+  }
+  100% {
+    opacity: 1;
+    transform: perspective(900px) rotateX(0deg) translateY(0) scale(1);
+  }
+}
+html.ck-reduce-motion .ck-3d-dd-panel {
+  animation: none;
+}
+
+/* Animated Cyber Laser Scan Beam for Analyzing Stage (PC & Mobile) */
+.ck-scan-wrap {
+  position: relative;
+  overflow: hidden;
+}
+.ck-scan-beam {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: linear-gradient(90deg, transparent, #34d399, #a855f7, #34d399, transparent);
+  box-shadow: 0 0 18px 4px rgba(52, 211, 153, 0.75);
+  animation: ckLaserScan 1.75s ease-in-out infinite;
+  pointer-events: none;
+}
+@keyframes ckLaserScan {
+  0% { top: 4%; opacity: 0.3; }
+  50% { top: 92%; opacity: 1; }
+  100% { top: 4%; opacity: 0.3; }
+}
+.ck-locked-field {
+  cursor: not-allowed;
+  border-style: solid;
+  opacity: 0.96;
+}
+
+
+

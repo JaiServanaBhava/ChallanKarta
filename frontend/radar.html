@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Live V2V Proximity &amp; Collision Alert | ChallanKarta</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.3/dist/cdn.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <link rel="stylesheet" href="/assets/styles.css">
+  <script src="/assets/i18n.js"></script>
+  <script src="/assets/idb_store.js"></script>
+  <script src="/assets/accel.js"></script>
+  <script src="/assets/common.js"></script>
+  <script src="/assets/bg3d.js"></script>
+  <script src="/assets/govbar.js" defer></script>
+</head>
+<body class="min-h-screen text-slate-100 relative overflow-x-hidden" x-data="radarApp()" x-init="init()">
+  <canvas id="radar-bg" aria-hidden="true" class="fixed inset-0 -z-10 pointer-events-none"></canvas>
+
+  <header class="sticky top-0 z-30 glass-gov-strong border-b border-violet-400/30">
+    <div class="w-full px-3 sm:px-6 lg:px-8 py-2.5 flex flex-wrap items-center justify-between gap-2">
+      <a href="/dashboard" class="flex items-center gap-2.5 font-bold text-white min-w-0">
+        <span class="w-10 h-10 rounded-xl bg-gradient-to-br from-violet-500 to-rose-500 text-white grid place-items-center text-sm font-black shrink-0">📡</span>
+        <div class="min-w-0">
+          <h1 class="text-base sm:text-lg font-extrabold text-white truncate">Live V2V Proximity &amp; Collision Radar</h1>
+          <p class="text-[11px] text-emerald-300 truncate">Smart Blind-Spot Radar • Silent on Highway/Parallel Traffic • Beeps Only on Left/Right Crossing Threats</p>
+        </div>
+      </a>
+      <div class="flex flex-wrap items-center gap-2 text-xs">
+        <span class="px-3 py-1.5 rounded-xl bg-emerald-500/20 border border-emerald-400/45 text-emerald-200 font-extrabold shadow">
+          🔊 Auto Alert Active
+        </span>
+        <button type="button" @click="toggleCrossDemo('left')" :class="simMode === 'left' ? 'bg-rose-600 text-white' : 'bg-gradient-to-r from-violet-600 to-rose-600 text-white'"
+          class="px-2.5 py-1.5 rounded-xl font-extrabold shadow">
+          <span x-text="simMode === 'left' ? 'Stop Left Demo' : '← Demo: Left Blind-Spot'"></span>
+        </button>
+        <button type="button" @click="toggleCrossDemo('right')" :class="simMode === 'right' ? 'bg-rose-600 text-white' : 'bg-slate-800 text-rose-200 border border-rose-400/40'"
+          class="px-2.5 py-1.5 rounded-xl font-bold">
+          <span x-text="simMode === 'right' ? 'Stop Right Demo' : '→ Demo: Right Blind-Spot'"></span>
+        </button>
+        <button type="button" @click="toggleHighwayDemo()" :class="simMode === 'highway' ? 'bg-emerald-500 text-slate-950' : 'bg-slate-800 text-emerald-200 border border-emerald-400/40'"
+          class="px-2.5 py-1.5 rounded-xl font-bold">
+          <span x-text="simMode === 'highway' ? 'Stop Highway Demo' : '🛣 Demo: Beside (Silent)'"></span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content" class="w-full max-w-6xl mx-auto px-3 sm:px-6 py-4 space-y-4">
+    <!-- SMART BLIND-SPOT ALERT BANNER (Shown & Beeping ONLY on Real Crossing / Blind-Spot Threats!) -->
+    <section x-show="shouldBeep" x-cloak role="alert"
+      class="rounded-2xl p-4 sm:p-5 border-2 shadow-2xl flex flex-wrap items-center justify-between gap-3 animate-pulse"
+      :class="alertLevel === 'CROSS_CRITICAL' ? 'bg-rose-950/95 border-rose-400 text-rose-100' : (alertLevel === 'CROSS_WARNING' ? 'bg-orange-950/90 border-orange-400 text-orange-100' : 'bg-amber-950/85 border-amber-400 text-amber-100')">
+      <div>
+        <div class="text-xs font-extrabold uppercase tracking-widest flex flex-wrap items-center gap-2">
+          <span x-text="sideShort === 'LEFT' ? '← LEFT BLIND-SPOT THREAT' : (sideShort === 'RIGHT' ? 'RIGHT BLIND-SPOT THREAT →' : '🚨 COLLISION PATH ALERT')"></span>
+          <span x-show="tCpaS != null" class="px-2 py-0.5 rounded-full bg-rose-500 text-white text-[10px] font-mono" x-text="`~${tCpaS}s`"></span>
+          <span x-show="beepIntervalMs > 0" class="px-2 py-0.5 rounded-full bg-black/40 text-[10px] font-mono" x-text="`Beep every ${(beepIntervalMs/1000).toFixed(1)}s`"></span>
+        </div>
+        <div class="text-lg sm:text-2xl font-black mt-0.5" x-text="alertMessage"></div>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <button type="button" @click="toggleBeepStop()"
+          :class="beepStopped ? 'bg-emerald-400 text-slate-950' : 'bg-white text-rose-800'"
+          class="px-4 py-2 rounded-xl font-black text-xs shadow">
+          <span x-text="beepStopped ? '🔊 Resume Beep' : '⏹ Stop Beep'"></span>
+        </button>
+      </div>
+    </section>
+
+    <!-- Quiet Safe Status Bar (shown when vehicles are nearby on the same highway/beside — ZERO nuisance beeps!) -->
+    <section x-show="!shouldBeep && closePeers.length > 0" x-cloak
+      class="rounded-2xl px-4 py-2.5 bg-emerald-950/45 border border-emerald-400/40 text-emerald-200 text-xs flex flex-wrap items-center justify-between gap-2">
+      <span class="font-bold">✓ Smart Radar Silent — Nearby vehicles are on safe parallel / non-intersecting paths (no blind-spot threat)</span>
+      <span class="font-mono text-[11px]" x-text="`${closePeers.length} safe nearby`"></span>
+    </section>
+
+    <div class="grid lg:grid-cols-12 gap-4">
+      <div class="lg:col-span-8 ck-card glass-gov rounded-2xl p-3 space-y-2">
+        <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] px-1">
+          <span class="text-slate-300">
+            <strong class="text-emerald-300">Live Map &amp; Movement:</strong>
+            <span x-text="pinMode ? 'Click anywhere on map to place exact PC pin' : 'Showing live GPS + movement trails (drag or click to adjust PC pin)'"></span>
+          </span>
+          <div class="flex items-center gap-1.5">
+            <button type="button" @click="pinMode = !pinMode"
+              :class="pinMode ? 'bg-amber-400 text-slate-950' : 'bg-slate-900 border border-violet-400/40 text-violet-200'"
+              class="px-2.5 py-1 rounded-lg font-bold">
+              <span x-text="pinMode ? '✓ Click Map to Pin' : '📍 Set PC Exact Pin'"></span>
+            </button>
+            <button type="button" @click="snapToAutoGps()" class="px-2.5 py-1 rounded-lg bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 font-bold">
+              🎯 Auto GPS
+            </button>
+          </div>
+        </div>
+        <div id="radar-map" class="h-80 sm:h-[450px] rounded-xl border border-violet-400/35 z-10"></div>
+      </div>
+
+      <div class="lg:col-span-4 ck-card glass-gov rounded-2xl p-4 space-y-3 text-xs">
+        <div class="flex items-center justify-between border-b border-violet-400/20 pb-2">
+          <span class="font-extrabold text-emerald-300 uppercase tracking-wider">Live Active Devices</span>
+          <span class="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-200 font-extrabold" x-text="`${activeCount} Online`"></span>
+        </div>
+        <div class="p-3 rounded-xl bg-slate-950/80 border border-emerald-400/40 space-y-1.5">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[10px] uppercase text-emerald-300 font-bold">Your Live Movement &amp; Signal</span>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold"
+              :class="speedKmh >= 2 ? 'bg-emerald-500/25 text-emerald-200' : 'bg-slate-800 text-slate-300'"
+              x-text="speedKmh >= 2 ? `🚗 Moving ${speedKmh} km/h (${headingDeg}°)` : '📍 Stationary'"></span>
+          </div>
+          <div class="font-mono text-slate-200" x-text="`${lat.toFixed(6)}, ${lng.toFixed(6)}`"></div>
+          <div class="text-[11px] text-slate-300 flex flex-wrap justify-between gap-1">
+            <span>Accuracy: <strong class="text-emerald-300" x-text="`±${accuracyM || '?'} m`"></strong></span>
+            <span>Source: <strong class="text-violet-200 uppercase" x-text="locationSource"></strong></span>
+          </div>
+          <div x-show="publicUrl" class="pt-1 border-t border-violet-400/20 text-[10px]">
+            <span class="text-slate-400">Live Public Link:</span>
+            <a :href="publicUrl" target="_blank" rel="noopener" class="text-emerald-300 underline break-all font-mono" x-text="publicUrl"></a>
+          </div>
+          <div x-show="threads" class="pt-1.5 mt-1 border-t border-violet-400/20 text-[10px] font-mono text-violet-200 space-y-0.5">
+            <div>Device Thread: <span class="text-emerald-300" x-text="threads?.device_thread"></span></div>
+            <div>Location Thread: <span class="text-emerald-300" x-text="threads?.location_thread"></span></div>
+            <div>Trail Points: <span class="text-emerald-300" x-text="trail.length"></span> • Worker Active</div>
+          </div>
+        </div>
+
+        <div class="space-y-2 max-h-48 overflow-y-auto ck-scroll">
+          <template x-for="o in closePeers" :key="o.device_id">
+            <div class="p-3 rounded-xl border flex items-center justify-between gap-2"
+              :class="o.should_beep ? 'bg-rose-950/85 border-rose-400 text-rose-100' : 'bg-slate-950/75 border-emerald-400/35 text-slate-100'">
+              <div class="min-w-0">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="font-extrabold truncate" x-text="o.label"></span>
+                  <span x-show="o.should_beep" class="px-1.5 py-0.5 rounded bg-rose-500 text-white text-[9px] font-black"
+                    x-text="`${o.side_short === 'LEFT' ? '← LEFT' : (o.side_short === 'RIGHT' ? 'RIGHT →' : o.side_short)} BEEP`"></span>
+                  <span x-show="!o.should_beep" class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-400/35 text-[9px] font-bold">SILENT</span>
+                </div>
+                <div class="text-[10px] text-slate-300 truncate" x-text="o.ui_status || `${o.speed_kmh || 0} km/h • Heading ${o.heading_deg || 0}°`"></div>
+                <div class="text-[10px] font-mono text-slate-400" x-text="`${o.speed_kmh || 0} km/h • ${o.heading_deg || 0}°${o.t_cpa_s != null && o.should_beep ? ' • CPA ' + o.t_cpa_s + 's' : ''}`"></div>
+              </div>
+              <span class="px-2 py-1 rounded-lg bg-black/40 font-mono font-black shrink-0" x-text="`${o.distance_m} m`"></span>
+            </div>
+          </template>
+          <div x-show="farCount > 0" class="px-3 py-2 rounded-xl bg-slate-950/70 border border-violet-400/25 text-[11px] text-slate-300">
+            🔒 <strong x-text="farCount"></strong> user(s) &gt; 1 km away — names hidden until close
+          </div>
+          <div x-show="closePeers.length === 0 && farCount === 0" class="text-slate-400 text-center py-3">
+            No nearby users within 1 km right now. Names only appear when another user is close!
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- STORED PROXIMITY ALERT LOG -->
+    <section class="ck-card glass-gov rounded-2xl p-4 sm:p-5 space-y-3 text-xs">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-violet-400/20 pb-2">
+        <div>
+          <h2 class="text-sm font-extrabold text-white">Proximity Alert Log</h2>
+          <p class="text-[11px] text-emerald-300">Automatic log of all &le; 1 km vehicle proximity &amp; collision alerts recorded on this device</p>
+        </div>
+        <button type="button" @click="clearLogs()" class="px-3 py-1.5 rounded-lg bg-slate-900 border border-violet-400/35 text-slate-200 font-bold hover:bg-rose-500/20">
+          Clear Log
+        </button>
+      </div>
+      <div x-show="logs.length === 0" class="text-slate-400 py-3 text-center">No proximity alerts logged yet.</div>
+      <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-2 max-h-60 overflow-y-auto ck-scroll">
+        <template x-for="lg in logs" :key="lg.id">
+          <div class="p-2.5 rounded-xl bg-slate-950/80 border border-violet-400/30 space-y-1">
+            <div class="flex items-center justify-between gap-2">
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-black uppercase bg-rose-500/20 text-rose-200 border border-rose-400/40" x-text="lg.level"></span>
+              <span class="font-mono text-[10px] text-slate-400" x-text="lg.time"></span>
+            </div>
+            <div class="font-bold text-white truncate" x-text="`${lg.peer} • ${lg.distance_m} m`"></div>
+            <div class="text-[11px] text-slate-300 truncate" x-text="lg.message"></div>
+          </div>
+        </template>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    function radarApp() {
+      const u = window.ChallanKarta.getCitizenUser() || window.ChallanKarta.getAuthUser();
+      const devId = window.ChallanKarta.getDeviceFingerprint();
+      return {
+        deviceId: devId,
+        myLabel: u ? `${u.name || u.username}` : `Road User (${devId.slice(-4)})`,
+        lat: u?.lat || 16.5787,
+        lng: u?.lng || 82.0061,
+        accuracyM: null,
+        speedKmh: 0,
+        headingDeg: 0,
+        locationSource: 'detecting',
+        pinMode: false,
+        trail: [],
+        publicUrl: '',
+        others: [],
+        closePeers: [],
+        farCount: 0,
+        activeCount: 1,
+        proximityAlert: false,
+        shouldBeep: false,
+        sideShort: '',
+        tCpaS: null,
+        collisionAlert: false,
+        cautionAlert: false,
+        alertLevel: 'CLEAR',
+        beepIntervalMs: 0,
+        alertMessage: '',
+        threads: null,
+        beepStopped: false,
+        logs: [],
+        simMode: '',
+        approachTimer: null,
+        map: null,
+        layers: [],
+        unsub: null,
+
+        init() {
+          window.initChallanKarta3D('radar-bg');
+          window.ChallanKarta.animateEntrance('.ck-card');
+          fetch('/api/server/info').then((r) => (r.ok ? r.json() : null)).then((i) => {
+            if (i) this.publicUrl = i.cloudflare_url || i.https_lan_url || '';
+          }).catch(() => {});
+
+          const bootV2V = () => {
+            if (!window.ChallanKartaV2V) {
+              setTimeout(bootV2V, 80);
+              return;
+            }
+            window.ChallanKartaV2V.start({ allowGuest: true, fallbackLat: this.lat, fallbackLng: this.lng });
+            this.unsub = window.ChallanKartaV2V.subscribe((st) => {
+              if (st.lat != null && st.lng != null) {
+                this.lat = st.lat;
+                this.lng = st.lng;
+              }
+              this.accuracyM = st.accuracy_m;
+              this.speedKmh = st.speed_kmh || 0;
+              this.headingDeg = st.heading_deg || 0;
+              this.locationSource = st.location_source || 'gnss';
+              this.trail = st.trail || [];
+              this.others = st.others || [];
+              this.closePeers = st.close_peers || (st.others || []).filter((o) => o.is_close || o.distance_m <= 1000);
+              this.farCount = st.far_count != null ? st.far_count : Math.max(0, this.others.length - this.closePeers.length);
+              this.activeCount = st.active_count || 1;
+              this.proximityAlert = Boolean(st.proximity_alert);
+              this.shouldBeep = Boolean(st.should_beep);
+              this.sideShort = st.side_short || '';
+              this.tCpaS = st.t_cpa_s ?? null;
+              this.collisionAlert = Boolean(st.collision_alert);
+              this.cautionAlert = Boolean(st.caution_alert);
+              this.alertLevel = st.alert_level || 'CLEAR';
+              this.beepIntervalMs = st.beep_interval_ms || 0;
+              this.alertMessage = st.alert_message || '';
+              this.threads = st.threads || null;
+              this.beepStopped = Boolean(st.beep_stopped);
+              this.logs = st.logs || [];
+              this.$nextTick(() => this.drawMap());
+            });
+          };
+          bootV2V();
+        },
+
+        toggleBeepStop() {
+          if (!window.ChallanKartaV2V) return;
+          if (this.beepStopped) window.ChallanKartaV2V.resumeBeep();
+          else window.ChallanKartaV2V.stopBeep();
+        },
+
+        clearLogs() {
+          window.ChallanKartaV2V?.clearLogs();
+        },
+
+        stopAllSim() {
+          if (this.approachTimer) {
+            clearInterval(this.approachTimer);
+            this.approachTimer = null;
+          }
+          this.simMode = '';
+          window.ChallanKartaV2V?.setSim(false);
+        },
+
+        toggleCrossDemo(side) {
+          if (this.simMode === side) {
+            this.stopAllSim();
+            return;
+          }
+          this.stopAllSim();
+          this.simMode = side;
+          // Self heading NORTH (0°) at 40 km/h; peer rushes from LEFT (west, heading EAST 90°) or RIGHT (east, heading WEST 270°)
+          const startDistM = 60;
+          const isLeft = side === 'left';
+          const degLat = 35 / 110540.0; // ahead along North axis
+          const cosLat = Math.max(0.1, Math.cos((this.lat * Math.PI) / 180));
+          let lateralM = startDistM;
+          const step = () => {
+            const dLng = ((isLeft ? -lateralM : lateralM) / (111320.0 * cosLat));
+            window.ChallanKartaV2V?.setSim(true, degLat, dLng, {
+              label: isLeft ? 'Left Cross-Traffic Vehicle' : 'Right Cross-Traffic Vehicle',
+              speed_kmh: 45,
+              heading_deg: isLeft ? 90 : 270,
+              self_speed_kmh: 36,
+              self_heading_deg: 0,
+            });
+            lateralM = lateralM > 14 ? lateralM - 10 : startDistM;
+          };
+          step();
+          this.approachTimer = setInterval(step, 1600);
+        },
+
+        toggleHighwayDemo() {
+          if (this.simMode === 'highway') {
+            this.stopAllSim();
+            return;
+          }
+          this.stopAllSim();
+          this.simMode = 'highway';
+          // Both vehicles riding straight NORTH (0°) at 60 km/h, 12m apart beside each other -> SILENT!
+          const cosLat = Math.max(0.1, Math.cos((this.lat * Math.PI) / 180));
+          const dLng = 12 / (111320.0 * cosLat);
+          window.ChallanKartaV2V?.setSim(true, 0.00003, dLng, {
+            label: 'Highway Neighbor Vehicle',
+            speed_kmh: 60,
+            heading_deg: 0,
+            self_speed_kmh: 60,
+            self_heading_deg: 0,
+          });
+        },
+
+        snapToAutoGps() {
+          this.pinMode = false;
+          window.ChallanKartaV2V?.resumeAutoGps();
+        },
+
+        drawMap() {
+          const el = document.getElementById('radar-map');
+          if (!el || typeof L === 'undefined') return;
+          if (!this.map) {
+            this.map = L.map(el).setView([this.lat, this.lng], 16);
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '&copy; OpenStreetMap' }).addTo(this.map);
+            this.map.on('click', (ev) => {
+              if (this.pinMode || this.locationSource === 'ip_geoip' || this.locationSource === 'fallback' || (this.accuracyM || 0) > 250) {
+                window.ChallanKartaV2V?.setManualPin(ev.latlng.lat, ev.latlng.lng);
+                this.pinMode = false;
+              }
+            });
+          } else if (!this.pinMode) {
+            this.map.panTo([this.lat, this.lng], { animate: true });
+          }
+          this.layers.forEach((l) => this.map.removeLayer(l));
+          this.layers = [];
+
+          // 1 km, 600m, 250m, 50m rings + actual GPS accuracy circle
+          this.layers.push(L.circle([this.lat, this.lng], { radius: 1000, color: '#fbbf24', dashArray: '6 6', fillOpacity: 0.03 }).addTo(this.map));
+          this.layers.push(L.circle([this.lat, this.lng], { radius: 600, color: '#fb923c', fillOpacity: 0.06 }).addTo(this.map));
+          this.layers.push(L.circle([this.lat, this.lng], { radius: 250, color: '#f97316', fillOpacity: 0.10 }).addTo(this.map));
+          this.layers.push(L.circle([this.lat, this.lng], { radius: 50, color: '#fb7185', fillOpacity: 0.18 }).addTo(this.map));
+          if (this.accuracyM && this.accuracyM <= 300) {
+            this.layers.push(L.circle([this.lat, this.lng], { radius: this.accuracyM, color: '#34d399', dashArray: '3 4', weight: 1.5, fillOpacity: 0.08 }).addTo(this.map));
+          }
+
+          // Live movement breadcrumb trail for yourself
+          if (this.trail && this.trail.length >= 2) {
+            const pts = this.trail.map((p) => [p.lat, p.lng]);
+            this.layers.push(L.polyline(pts, { color: '#34d399', weight: 4, opacity: 0.85 }).addTo(this.map));
+          }
+
+          const selfMarker = L.marker([this.lat, this.lng], { draggable: true }).addTo(this.map);
+          selfMarker.bindPopup(`You • ${this.speedKmh} km/h (±${this.accuracyM || '?'}m)<br><small>Drag marker to adjust PC pin</small>`);
+          selfMarker.on('dragend', (ev) => {
+            const p = ev.target.getLatLng();
+            window.ChallanKartaV2V?.setManualPin(p.lat, p.lng);
+          });
+          this.layers.push(selfMarker);
+
+          for (const o of this.others) {
+            const c = o.should_beep ? '#f43f5e' : (o.is_close ? '#38bdf8' : '#64748b');
+            if (o.is_close && o.trail && o.trail.length >= 2) {
+              this.layers.push(L.polyline(o.trail.map((p) => [p.lat, p.lng]), { color: c, weight: 3.5, dashArray: '4 4', opacity: 0.85 }).addTo(this.map));
+            }
+            const pop = o.is_close
+              ? `${o.label} (${o.distance_m}m • ${o.ui_status || (o.speed_kmh || 0) + ' km/h'})`
+              : `Vehicle >1 km (${o.distance_m}m)`;
+            this.layers.push(L.circleMarker([o.lat, o.lng], { radius: o.should_beep ? 11 : (o.is_close ? 8 : 5), color: c, fillOpacity: o.should_beep ? 0.95 : (o.is_close ? 0.75 : 0.4) }).bindPopup(pop).addTo(this.map));
+          }
+        },
+      };
+    }
+  </script>
+</body>
+</html>

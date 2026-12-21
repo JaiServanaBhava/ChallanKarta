@@ -1,0 +1,156 @@
+{
+  "police_stations": [
+    {
+      "id": "PS-AMP-01",
+      "name": "Amalapuram Town Police & Traffic Control",
+      "district": "Amalapuram (Konaseema)",
+      "lat": 16.5787,
+      "lng": 82.0061,
+      "phone": "100 / 112",
+      "staff_contact": "+91-8856-232100",
+      "unit": "Konaseema Highway Patrol-01"
+    },
+    {
+      "id": "PS-KKD-01",
+      "name": "Kakinada Traffic Police Control Room",
+      "district": "Kakinada",
+      "lat": 16.9891,
+      "lng": 82.2475,
+      "phone": "100 / 112",
+      "staff_contact": "+91-884-2365100",
+      "unit": "Kakinada Coastal Patrol-02"
+    },
+    {
+      "id": "PS-RJY-01",
+      "name": "Rajahmundry East Godavari Traffic PS",
+      "district": "Rajahmundry",
+      "lat": 17.0005,
+      "lng": 81.8040,
+      "phone": "100 / 112",
+      "staff_contact": "+91-883-2442100",
+      "unit": "NH-16 Godavari Interceptor-03"
+    },
+    {
+      "id": "PS-VJA-01",
+      "name": "Vijayawada NTR Commissionerate Traffic Control",
+      "district": "Vijayawada",
+      "lat": 16.5062,
+      "lng": 80.6480,
+      "phone": "100 / 112",
+      "staff_contact": "+91-866-2472100",
+      "unit": "Benz Circle Quick Response-04"
+    },
+    {
+      "id": "PS-GNT-01",
+      "name": "Guntur District Traffic Control Desk",
+      "district": "Guntur",
+      "lat": 16.3067,
+      "lng": 80.4365,
+      "phone": "100 / 112",
+      "staff_contact": "+91-863-2222100",
+      "unit": "Guntur NH-16 Patrol-05"
+    },
+    {
+      "id": "PS-KNL-01",
+      "name": "Kurnool Traffic Control & NH-44 Patrol",
+      "district": "Kurnool",
+      "lat": 15.8281,
+      "lng": 78.0373,
+      "phone": "100 / 112",
+      "staff_contact": "+91-8518-221100",
+      "unit": "Kurnool Highway Rescue-06"
+    },
+    {
+      "id": "PS-VSP-01",
+      "name": "Visakhapatnam City Traffic Police Control",
+      "district": "Visakhapatnam",
+      "lat": 17.6868,
+      "lng": 83.2185,
+      "phone": "100 / 112",
+      "staff_contact": "+91-891-2562100",
+      "unit": "Vizag Beach Corridor Patrol-07"
+    },
+    {
+      "id": "PS-TPT-01",
+      "name": "Tirupati Traffic & Pilgrim Highway Desk",
+      "district": "Tirupati",
+      "lat": 13.6288,
+      "lng": 79.4192,
+      "phone": "100 / 112",
+      "staff_contact": "+91-877-2289100",
+      "unit": "Tirupati Emergency Patrol-08"
+    }
+  ],
+  "petrol_and_tolls": [
+    {
+      "name": "IndianOil Highway Fuel Station — Amalapuram Bypass",
+      "kind": "petrol_pump",
+      "brand": "IndianOil",
+      "district": "Amalapuram (Konaseema)",
+      "lat": 16.5824,
+      "lng": 82.0112,
+      "phone": "1800-2333-555",
+      "services": "24x7 Fuel, Air, Emergency Can Assistance"
+    },
+    {
+      "name": "HPCL Petrol Pump — Ravulapalem NH-216",
+      "kind": "petrol_pump",
+      "brand": "HPCL",
+      "district": "Amalapuram (Konaseema)",
+      "lat": 16.7310,
+      "lng": 81.8415,
+      "phone": "1800-2333-555",
+      "services": "Petrol/Diesel & Road Help"
+    },
+    {
+      "name": "NH-216 Konaseema Toll Plaza Assistance",
+      "kind": "toll_gate",
+      "brand": "NHAI Toll Help",
+      "district": "Amalapuram (Konaseema)",
+      "lat": 16.6410,
+      "lng": 82.0620,
+      "phone": "1033",
+      "services": "24x7 NHAI Crane, Fuel Aid & Ambulance (1033)"
+    },
+    {
+      "name": "BPCL Highway Fuel Station — Kurnool NH-44",
+      "kind": "petrol_pump",
+      "brand": "Bharat Petroleum",
+      "district": "Kurnool",
+      "lat": 15.8342,
+      "lng": 78.0468,
+      "phone": "1800-22-4344",
+      "services": "24x7 Fuel & Tyre Air"
+    },
+    {
+      "name": "Panchalingala NH-44 Toll Gate Control",
+      "kind": "toll_gate",
+      "brand": "NHAI Toll Help",
+      "district": "Kurnool",
+      "lat": 15.8750,
+      "lng": 78.0210,
+      "phone": "1033",
+      "services": "NHAI Highway Helpline 1033, Patrol & Fuel Assist"
+    },
+    {
+      "name": "IndianOil Pump — Benz Circle, Vijayawada",
+      "kind": "petrol_pump",
+      "brand": "IndianOil",
+      "district": "Vijayawada",
+      "lat": 16.5009,
+      "lng": 80.6542,
+      "phone": "1800-2333-555",
+      "services": "24x7 Petrol, Diesel, EV & CNG"
+    },
+    {
+      "name": "Kaza NH-16 Toll Plaza Helpdesk",
+      "kind": "toll_gate",
+      "brand": "NHAI Toll Help",
+      "district": "Guntur",
+      "lat": 16.4182,
+      "lng": 80.5621,
+      "phone": "1033",
+      "services": "NHAI 1033 Emergency Patrol, Fuel Aid & Crane"
+    }
+  ]
+}

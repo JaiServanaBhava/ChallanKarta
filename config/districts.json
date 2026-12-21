@@ -1,0 +1,369 @@
+{
+  "state": "Andhra Pradesh",
+  "districts": [
+    {
+      "name": "Amalapuram (Konaseema)",
+      "hq": "Amalapuram • Dr. B.R. Ambedkar Konaseema",
+      "code": "AP28",
+      "center": [16.5787, 82.0061],
+      "polygon": [
+        [16.30, 81.68],
+        [16.30, 82.38],
+        [16.82, 82.38],
+        [16.82, 81.68],
+        [16.30, 81.68]
+      ],
+      "cities": ["Amalapuram", "Konaseema", "Dr. B.R. Ambedkar Konaseema", "Ravulapalem", "Mummidivaram", "Razole", "Kothapeta", "Mandapeta", "Ramachandrapuram"]
+    },
+    {
+      "name": "Kurnool",
+      "hq": "Kurnool",
+      "code": "AP21",
+      "center": [15.8281, 78.0373],
+      "polygon": [
+        [15.45, 77.15],
+        [15.45, 78.30],
+        [16.20, 78.30],
+        [16.20, 77.15],
+        [15.45, 77.15]
+      ],
+      "cities": ["Kurnool", "Adoni", "Yemmiganur", "Mantralayam", "Pattikonda"]
+    },
+    {
+      "name": "Vijayawada",
+      "hq": "Vijayawada • NTR District",
+      "code": "AP16",
+      "center": [16.5062, 80.6480],
+      "polygon": [
+        [16.35, 80.15],
+        [16.35, 80.95],
+        [17.05, 80.95],
+        [17.05, 80.15],
+        [16.35, 80.15]
+      ],
+      "cities": ["Vijayawada", "NTR", "Nandigama", "Jaggayyapeta", "Mylavaram", "Tiruvuru"]
+    },
+    {
+      "name": "Guntur",
+      "hq": "Guntur",
+      "code": "AP07",
+      "center": [16.3067, 80.4365],
+      "polygon": [
+        [16.10, 80.25],
+        [16.10, 80.70],
+        [16.52, 80.70],
+        [16.52, 80.25],
+        [16.10, 80.25]
+      ],
+      "cities": ["Guntur", "Mangalagiri", "Tenali", "Tadepalli", "Ponnur"]
+    },
+    {
+      "name": "Kakinada",
+      "hq": "Kakinada",
+      "code": "AP05",
+      "center": [16.9891, 82.2475],
+      "polygon": [
+        [16.82, 82.05],
+        [16.82, 82.60],
+        [17.45, 82.60],
+        [17.45, 82.05],
+        [16.82, 82.05]
+      ],
+      "cities": ["Kakinada", "Samalkot", "Pithapuram", "Peddapuram", "Tuni"]
+    },
+    {
+      "name": "Rajahmundry",
+      "hq": "Rajamahendravaram • East Godavari",
+      "code": "AP39",
+      "center": [17.0005, 81.8040],
+      "polygon": [
+        [16.82, 81.55],
+        [16.82, 82.05],
+        [17.40, 82.05],
+        [17.40, 81.55],
+        [16.82, 81.55]
+      ],
+      "cities": ["Rajahmundry", "Rajamahendravaram", "East Godavari", "Kovvur", "Nidadavole"]
+    },
+    {
+      "name": "Visakhapatnam",
+      "hq": "Visakhapatnam",
+      "code": "AP31",
+      "center": [17.6868, 83.2185],
+      "polygon": [
+        [17.60, 83.05],
+        [17.60, 83.50],
+        [18.02, 83.50],
+        [18.02, 83.05],
+        [17.60, 83.05]
+      ],
+      "cities": ["Visakhapatnam", "Vizag", "Bheemunipatnam", "Pendurthi"]
+    },
+    {
+      "name": "Anakapalli",
+      "hq": "Anakapalli",
+      "code": "AP31",
+      "center": [17.6913, 83.0039],
+      "polygon": [
+        [17.30, 82.60],
+        [17.30, 83.15],
+        [17.95, 83.15],
+        [17.95, 82.60],
+        [17.30, 82.60]
+      ],
+      "cities": ["Anakapalli", "Narsipatnam", "Yelamanchili", "Chodavaram"]
+    },
+    {
+      "name": "Alluri Sitharama Raju",
+      "hq": "Paderu • Araku Agency",
+      "code": "AP39",
+      "center": [18.0819, 82.6606],
+      "polygon": [
+        [17.55, 81.45],
+        [17.55, 83.00],
+        [18.45, 83.00],
+        [18.45, 81.45],
+        [17.55, 81.45]
+      ],
+      "cities": ["Paderu", "Araku", "Rampachodavaram", "Alluri Sitharama Raju", "Chintapalli"]
+    },
+    {
+      "name": "Vizianagaram",
+      "hq": "Vizianagaram",
+      "code": "AP35",
+      "center": [18.1067, 83.3956],
+      "polygon": [
+        [17.95, 83.15],
+        [17.95, 83.75],
+        [18.55, 83.75],
+        [18.55, 83.15],
+        [17.95, 83.15]
+      ],
+      "cities": ["Vizianagaram", "Bobbili", "Cheepurupalli", "Gajapathinagaram"]
+    },
+    {
+      "name": "Parvathipuram Manyam",
+      "hq": "Parvathipuram",
+      "code": "AP35",
+      "center": [18.7830, 83.4259],
+      "polygon": [
+        [18.45, 83.00],
+        [18.45, 83.85],
+        [19.15, 83.85],
+        [19.15, 83.00],
+        [18.45, 83.00]
+      ],
+      "cities": ["Parvathipuram", "Salur", "Palakonda", "Manyam"]
+    },
+    {
+      "name": "Srikakulam",
+      "hq": "Srikakulam",
+      "code": "AP30",
+      "center": [18.2949, 83.8938],
+      "polygon": [
+        [18.10, 83.70],
+        [18.10, 84.80],
+        [19.10, 84.80],
+        [19.10, 83.70],
+        [18.10, 83.70]
+      ],
+      "cities": ["Srikakulam", "Palasa", "Amadalavalasa", "Ichchapuram", "Tekkali"]
+    },
+    {
+      "name": "Eluru",
+      "hq": "Eluru",
+      "code": "AP37",
+      "center": [16.7107, 81.0952],
+      "polygon": [
+        [16.52, 80.95],
+        [16.52, 81.45],
+        [17.25, 81.45],
+        [17.25, 80.95],
+        [16.52, 80.95]
+      ],
+      "cities": ["Eluru", "Jangareddygudem", "Nuzvid", "Kaikaluru"]
+    },
+    {
+      "name": "West Godavari (Bhimavaram)",
+      "hq": "Bhimavaram",
+      "code": "AP37",
+      "center": [16.5449, 81.5212],
+      "polygon": [
+        [16.35, 81.30],
+        [16.35, 81.75],
+        [16.90, 81.75],
+        [16.90, 81.30],
+        [16.35, 81.30]
+      ],
+      "cities": ["Bhimavaram", "West Godavari", "Tadepalligudem", "Tanuku", "Narsapur", "Palakollu"]
+    },
+    {
+      "name": "Krishna (Machilipatnam)",
+      "hq": "Machilipatnam",
+      "code": "AP16",
+      "center": [16.1875, 81.1389],
+      "polygon": [
+        [15.85, 80.80],
+        [15.85, 81.40],
+        [16.52, 81.40],
+        [16.52, 80.80],
+        [15.85, 80.80]
+      ],
+      "cities": ["Machilipatnam", "Krishna", "Gudivada", "Avanigadda", "Vuyyuru"]
+    },
+    {
+      "name": "Palnadu (Narasaraopet)",
+      "hq": "Narasaraopet",
+      "code": "AP07",
+      "center": [16.2347, 80.0493],
+      "polygon": [
+        [15.95, 79.40],
+        [15.95, 80.25],
+        [16.75, 80.25],
+        [16.75, 79.40],
+        [15.95, 79.40]
+      ],
+      "cities": ["Narasaraopet", "Palnadu", "Sattenapalle", "Piduguralla", "Macherla", "Vinukonda"]
+    },
+    {
+      "name": "Bapatla",
+      "hq": "Bapatla",
+      "code": "AP07",
+      "center": [15.9044, 80.4675],
+      "polygon": [
+        [15.65, 80.15],
+        [15.65, 80.90],
+        [16.15, 80.90],
+        [16.15, 80.15],
+        [15.65, 80.15]
+      ],
+      "cities": ["Bapatla", "Chirala", "Repalle", "Addanki"]
+    },
+    {
+      "name": "Prakasam (Ongole)",
+      "hq": "Ongole",
+      "code": "AP27",
+      "center": [15.5057, 80.0499],
+      "polygon": [
+        [15.05, 79.10],
+        [15.05, 80.25],
+        [15.90, 80.25],
+        [15.90, 79.10],
+        [15.05, 79.10]
+      ],
+      "cities": ["Ongole", "Prakasam", "Markapur", "Kanigiri", "Giddalur"]
+    },
+    {
+      "name": "Nellore",
+      "hq": "Nellore • Sri Potti Sriramulu",
+      "code": "AP26",
+      "center": [14.4426, 79.9865],
+      "polygon": [
+        [14.05, 79.35],
+        [14.05, 80.25],
+        [15.05, 80.25],
+        [15.05, 79.35],
+        [14.05, 79.35]
+      ],
+      "cities": ["Nellore", "SPSR Nellore", "Kavali", "Kandukur", "Atmakur"]
+    },
+    {
+      "name": "Tirupati",
+      "hq": "Tirupati",
+      "code": "AP03",
+      "center": [13.6288, 79.4192],
+      "polygon": [
+        [13.40, 79.20],
+        [13.40, 80.25],
+        [14.10, 80.25],
+        [14.10, 79.20],
+        [13.40, 79.20]
+      ],
+      "cities": ["Tirupati", "Chandragiri", "Srikalahasti", "Renigunta", "Gudur", "Sullurpeta"]
+    },
+    {
+      "name": "Chittoor",
+      "hq": "Chittoor",
+      "code": "AP03",
+      "center": [13.2172, 79.1003],
+      "polygon": [
+        [12.70, 78.30],
+        [12.70, 79.55],
+        [13.55, 79.55],
+        [13.55, 78.30],
+        [12.70, 78.30]
+      ],
+      "cities": ["Chittoor", "Kuppam", "Palamaner", "Nagari", "Punganur"]
+    },
+    {
+      "name": "Annamayya (Rayachoti)",
+      "hq": "Rayachoti",
+      "code": "AP04",
+      "center": [14.0560, 78.7517],
+      "polygon": [
+        [13.50, 78.25],
+        [13.50, 79.35],
+        [14.35, 79.35],
+        [14.35, 78.25],
+        [13.50, 78.25]
+      ],
+      "cities": ["Rayachoti", "Annamayya", "Madanapalle", "Rajampet"]
+    },
+    {
+      "name": "YSR Kadapa",
+      "hq": "Kadapa",
+      "code": "AP04",
+      "center": [14.4673, 78.8242],
+      "polygon": [
+        [14.20, 78.15],
+        [14.20, 79.35],
+        [15.10, 79.35],
+        [15.10, 78.15],
+        [14.20, 78.15]
+      ],
+      "cities": ["Kadapa", "YSR Kadapa", "Proddatur", "Jammalamadugu", "Badvel"]
+    },
+    {
+      "name": "Nandyal",
+      "hq": "Nandyal",
+      "code": "AP21",
+      "center": [15.4786, 78.4831],
+      "polygon": [
+        [14.95, 78.10],
+        [14.95, 79.10],
+        [16.05, 79.10],
+        [16.05, 78.10],
+        [14.95, 78.10]
+      ],
+      "cities": ["Nandyal", "Dhone", "Allagadda", "Srisailam", "Atmakur"]
+    },
+    {
+      "name": "Anantapur",
+      "hq": "Anantapur",
+      "code": "AP02",
+      "center": [14.6819, 77.6006],
+      "polygon": [
+        [14.40, 76.75],
+        [14.40, 78.15],
+        [15.30, 78.15],
+        [15.30, 76.75],
+        [14.40, 76.75]
+      ],
+      "cities": ["Anantapur", "Tadipatri", "Gooty", "Guntakal", "Rayadurg"]
+    },
+    {
+      "name": "Sri Sathya Sai (Puttaparthi)",
+      "hq": "Puttaparthi",
+      "code": "AP02",
+      "center": [14.1652, 77.8117],
+      "polygon": [
+        [13.65, 76.95],
+        [13.65, 78.30],
+        [14.45, 78.30],
+        [14.45, 76.95],
+        [13.65, 76.95]
+      ],
+      "cities": ["Puttaparthi", "Sri Sathya Sai", "Hindupur", "Dharmavaram", "Kadiri", "Penukonda"]
+    }
+  ]
+}

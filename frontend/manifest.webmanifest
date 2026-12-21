@@ -1,0 +1,19 @@
+{
+  "name": "ChallanKarta — Road Safety & Emergency Platform",
+  "short_name": "ChallanKarta",
+  "description": "AI Traffic Violation Reporting, Vehicle & Sticker Check, Emergency Police SOS, PetroFill & V2V Collision Radar",
+  "start_url": "/dashboard",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#0c061c",
+  "theme_color": "#170d33",
+  "icons": [
+    {
+      "src": "/assets/icon-512.svg",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

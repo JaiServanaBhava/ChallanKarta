@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sign In | ChallanKarta — Citizen &amp; Official Portal</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.3/dist/cdn.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+  <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
+  <link rel="stylesheet" href="/assets/styles.css">
+  <script src="/assets/i18n.js"></script>
+  <script src="/assets/idb_store.js"></script>
+  <script src="/assets/accel.js"></script>
+  <script src="/assets/common.js"></script>
+  <script src="/assets/bg3d.js"></script>
+  <script src="/assets/govbar.js" defer></script>
+</head>
+<body class="min-h-screen text-slate-100 relative overflow-x-hidden flex flex-col">
+  <canvas id="login-bg" aria-hidden="true" class="fixed inset-0 -z-10 pointer-events-none"></canvas>
+
+  <header class="glass-gov-strong border-b border-violet-400/25">
+    <div class="w-full px-3 sm:px-6 lg:px-8 py-2.5 flex items-center justify-between gap-2">
+      <a href="/" class="flex items-center gap-2.5 font-bold text-white">
+        <span class="w-10 h-10 rounded-xl bg-gradient-to-br from-violet-500 to-emerald-500 text-slate-950 grid place-items-center text-sm font-black">CK</span>
+        <span class="font-extrabold">ChallanKarta Portal</span>
+      </a>
+    </div>
+  </header>
+
+  <main id="main-content" class="flex-1 flex items-center justify-center p-4 py-8" x-data="authApp()" x-init="init()">
+    <div class="ck-auth-card ck-tilt glass-gov w-full max-w-lg rounded-2xl p-6 sm:p-8 space-y-5">
+      <div class="text-center space-y-1.5">
+        <span class="inline-block px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-200 border border-emerald-400/40">
+          ChallanKarta Live Civic Enforcement
+        </span>
+        <h1 class="text-2xl font-extrabold text-white pt-1">Sign In to ChallanKarta</h1>
+        <p class="text-xs text-slate-300">Mandatory login before upload • Unique User ID issued per account across LAN devices</p>
+      </div>
+
+      <!-- Reminder banner if redirected from upload or already signed in -->
+      <div x-show="alreadyName" x-cloak class="p-3 rounded-xl bg-emerald-950/60 border border-emerald-400/45 text-emerald-100 text-xs flex items-center justify-between gap-2">
+        <span>Active session: <strong x-text="alreadyName"></strong> (<code class="text-emerald-300" x-text="alreadyUid"></code>)</span>
+        <a href="/dashboard" class="px-2.5 py-1 rounded-lg bg-emerald-500 text-slate-950 font-extrabold shrink-0">Go to App →</a>
+      </div>
+
+      <!-- Role Switcher: Citizen vs Official -->
+      <div class="grid grid-cols-2 gap-2 p-1 bg-slate-950/80 rounded-xl border border-violet-400/25" role="tablist">
+        <button type="button" role="tab" :aria-selected="roleTab === 'citizen'" @click="roleTab = 'citizen'; error = ''; resetMsg = ''"
+          :class="roleTab === 'citizen' ? 'bg-gradient-to-r from-violet-600 to-emerald-500 text-white' : 'text-slate-300 hover:text-white'"
+          class="py-2.5 rounded-lg text-xs sm:text-sm font-extrabold transition">Citizen Login / Join</button>
+        <button type="button" role="tab" :aria-selected="roleTab === 'officer'" @click="roleTab = 'officer'; error = ''; resetMsg = ''"
+          :class="roleTab === 'officer' ? 'bg-gradient-to-r from-violet-600 to-emerald-500 text-white' : 'text-slate-300 hover:text-white'"
+          class="py-2.5 rounded-lg text-xs sm:text-sm font-extrabold transition">Official / Inspector</button>
+      </div>
+
+      <!-- CITIZEN SIGN IN (Existing User: ONLY Username/Mobile + PIN) -->
+      <form x-show="roleTab === 'citizen' && citMode === 'login' && !showForgot" @submit.prevent="submitCitizen('login')" class="space-y-3.5">
+        <div>
+          <label for="cit-username" class="block text-xs font-bold text-emerald-200 mb-1">Username or Mobile Number</label>
+          <input id="cit-username" type="text" x-model="citForm.username" required minlength="3" autocomplete="username"
+            placeholder="e.g. ravi_knl or 9900112233"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950/80 border border-violet-400/35 text-white text-sm">
+        </div>
+        <div>
+          <label for="cit-password" class="block text-xs font-bold text-emerald-200 mb-1">Password / PIN</label>
+          <input id="cit-password" type="password" x-model="citForm.password" required minlength="4" autocomplete="current-password"
+            placeholder="Enter password / PIN"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950/80 border border-violet-400/35 text-white text-sm">
+        </div>
+
+        <button type="submit" :disabled="loading"
+          class="w-full py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-extrabold text-sm shadow-lg transition">
+          <span x-text="loading ? 'Signing In...' : 'Sign In →'"></span>
+        </button>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs pt-1">
+          <button type="button" @click="citMode = 'register'; error = ''; resetMsg = ''"
+            class="text-violet-200 hover:text-white font-extrabold underline">
+            New User? Register Account →
+          </button>
+          <button type="button" @click="showForgot = true; error = ''; resetMsg = ''" class="text-emerald-300 hover:underline font-bold">
+            Forgot Password?
+          </button>
+        </div>
+
+        <div class="pt-2 border-t border-violet-400/20 space-y-1.5">
+          <p class="text-[11px] font-semibold text-slate-300">Quick Citizen Accounts (password: <code class="text-emerald-300">citizen123</code>)</p>
+          <div class="grid grid-cols-2 gap-2 text-[11px]">
+            <button type="button" @click="fillCitizen('ravi_knl', 'Ravi Kumar', 'Kurnool')"
+              class="px-2.5 py-1.5 rounded-lg bg-violet-950/80 border border-violet-400/30 text-slate-100 font-semibold">🥉 ravi_knl (Bronze • 14 pts)</button>
+            <button type="button" @click="fillCitizen('anitha_vja', 'Anitha Devi', 'Vijayawada')"
+              class="px-2.5 py-1.5 rounded-lg bg-emerald-950/80 border border-emerald-400/35 text-emerald-200 font-semibold">🥈 anitha_vja (Silver • 20/day)</button>
+          </div>
+        </div>
+      </form>
+
+      <!-- CITIZEN REGISTER (New User: Full Name, Mobile, All 26 AP Districts 3D Dropdown, Username & PIN) -->
+      <form x-show="roleTab === 'citizen' && citMode === 'register' && !showForgot" x-cloak @submit.prevent="submitCitizen('register')" class="space-y-3">
+        <div class="flex items-center justify-between text-xs pb-1 border-b border-violet-400/20">
+          <span class="font-extrabold text-emerald-300">Create New Citizen Account (Issues Unique ID)</span>
+          <button type="button" @click="citMode = 'login'; error = ''" class="text-violet-200 hover:underline font-bold">← Existing User? Sign In</button>
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label for="reg-name" class="block text-xs font-bold text-emerald-200 mb-1">Full Name *</label>
+            <input id="reg-name" type="text" x-model="citForm.name" required minlength="2" autocomplete="name" placeholder="e.g. Sai Kiran"
+              class="w-full px-3 py-2 rounded-xl bg-slate-950/80 border border-violet-400/35 text-white text-sm">
+          </div>
+          <div>
+            <label for="reg-phone" class="block text-xs font-bold text-emerald-200 mb-1">Mobile Number *</label>
+            <input id="reg-phone" type="tel" x-model="citForm.phone" required minlength="10" autocomplete="tel" placeholder="98480xxxxx"
+              class="w-full px-3 py-2 rounded-xl bg-slate-950/80 border border-violet-400/35 text-white text-sm">
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label for="reg-username" class="block text-xs font-bold text-emerald-200 mb-1">Choose Username *</label>
+            <input id="reg-username" type="text" x-model="citForm.username" required minlength="3" autocomplete="username" placeholder="e.g. kiran_ap"
+              class="w-full px-3 py-2 rounded-xl bg-slate-950/80 border border-violet-400/35 text-white text-sm">
+          </div>
+          <div>
+            <label for="reg-password" class="block text-xs font-bold text-emerald-200 mb-1">Create Password / PIN *</label>
+            <input id="reg-password" type="password" x-model="citForm.password" required minlength="4" autocomplete="new-password" placeholder="Min 4 chars"
+              class="w-full px-3 py-2 rounded-xl bg-slate-950/80 border border-violet-400/35 text-white text-sm">
+          </div>
+        </div>
+
+        <!-- 3D Animated AP All-26 District Selector Dropdown -->
+        <div class="ck-3d-dd">
+          <span class="block text-xs font-bold text-emerald-200 mb-1">Present District (All 26 AP Districts) *</span>
+          <button type="button" @click="distDdOpen = !distDdOpen"
+            class="ck-3d-dd-btn w-full px-3.5 py-2.5 rounded-xl bg-slate-950/85 border border-emerald-400/45 text-left flex items-center justify-between gap-2 text-sm text-white font-bold">
+            <span class="truncate" x-text="citForm.district || 'Select AP District'"></span>
+            <span class="text-emerald-300 text-xs transition-transform" :class="distDdOpen ? 'rotate-180' : ''">▾</span>
+          </button>
+          <div x-show="distDdOpen" x-cloak @click.outside="distDdOpen = false"
+            class="ck-3d-dd-panel absolute z-40 left-0 right-0 mt-1.5 rounded-2xl bg-slate-950/95 border border-violet-400/50 p-2 space-y-1.5">
+            <input type="text" x-model="distSearch" placeholder="Search district or town (e.g. Amalapuram)..."
+              class="w-full px-3 py-1.5 rounded-xl bg-slate-900 border border-violet-400/35 text-xs text-white placeholder-slate-400">
+            <div class="max-h-48 overflow-y-auto ck-scroll space-y-1 pr-1">
+              <template x-for="d in filteredDistricts()" :key="d.name">
+                <button type="button" @click="citForm.district = d.name; distDdOpen = false; distSearch = ''"
+                  class="ck-3d-dd-item w-full px-3 py-2 rounded-xl text-left flex items-center justify-between gap-2 text-xs"
+                  :class="citForm.district === d.name ? 'bg-emerald-500/25 border border-emerald-400/60 text-white font-extrabold' : 'bg-slate-900/70 hover:bg-violet-500/20 text-slate-200'">
+                  <div class="min-w-0">
+                    <div class="truncate font-bold" x-text="d.name"></div>
+                    <div class="text-[10px] text-slate-400 truncate" x-text="d.hq || (d.cities || []).join(', ')"></div>
+                  </div>
+                  <span class="px-1.5 py-0.5 rounded bg-violet-500/25 border border-violet-400/40 font-mono text-[10px] text-emerald-200 shrink-0" x-text="d.code"></span>
+                </button>
+              </template>
+            </div>
+          </div>
+        </div>
+
+        <button type="submit" :disabled="loading"
+          class="w-full py-3 rounded-xl bg-gradient-to-r from-violet-600 via-purple-600 to-emerald-500 hover:from-violet-500 hover:to-emerald-400 text-white font-extrabold text-sm shadow-lg transition">
+          <span x-text="loading ? 'Creating Unique ID...' : 'Register &amp; Get Unique User ID →'"></span>
+        </button>
+      </form>
+
+      <!-- FORGOT PASSWORD FORM (via Username or Mobile Number) -->
+      <form x-show="roleTab === 'citizen' && showForgot" x-cloak @submit.prevent="submitForgot()" class="space-y-3.5">
+        <div class="p-3 rounded-xl bg-violet-950/55 border border-violet-400/30 text-xs text-slate-200">
+          Reset your Citizen password using either your registered <strong>Username</strong> or <strong>Mobile Number</strong>, then solve the security check below.
+        </div>
+        <div>
+          <label for="fp-ident" class="block text-xs font-bold text-emerald-200 mb-1">Username or Mobile Number</label>
+          <input id="fp-ident" type="text" x-model="forgotForm.identifier" required minlength="3" placeholder="e.g. ravi_knl or 9900112233"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950/80 border border-violet-400/35 text-white text-sm">
+        </div>
+        <div>
+          <label for="fp-newpw" class="block text-xs font-bold text-emerald-200 mb-1">New Password (min 4 characters)</label>
+          <input id="fp-newpw" type="password" x-model="forgotForm.new_password" required minlength="4" placeholder="Enter new password"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950/80 border border-violet-400/35 text-white text-sm">
+        </div>
+        <div class="flex gap-2">
+          <button type="button" @click="showForgot = false; error = ''"
+            class="px-4 py-2.5 rounded-xl bg-slate-900 border border-violet-400/35 text-slate-200 text-xs font-bold">← Back</button>
+          <button type="submit" :disabled="loading"
+            class="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 font-extrabold text-sm">
+            Reset Password →
+          </button>
+        </div>
+      </form>
+
+      <!-- OFFICIAL / INSPECTOR LOGIN FORM -->
+      <form x-show="roleTab === 'officer'" x-cloak @submit.prevent="submitLogin()" class="space-y-3.5">
+        <div class="p-3 rounded-xl bg-violet-950/50 border border-violet-400/30 text-[11px] text-slate-200">
+          Direct District Sign-In: username is your <strong>District Name</strong> (e.g. <code class="text-emerald-300">amalapuram</code>, <code class="text-emerald-300">kurnool</code>, <code class="text-emerald-300">vijayawada</code>, <code class="text-emerald-300">guntur</code>) &amp; password <code class="text-emerald-300">traffic123</code>. Customize Name &amp; Privacy after login.
+        </div>
+        <div>
+          <label for="login-username" class="block text-xs font-bold text-emerald-200 mb-1">District / Official Username</label>
+          <input id="login-username" name="username" type="text" x-model="loginForm.username" required
+            autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="e.g. kurnool"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950/80 border border-violet-400/35 text-white text-sm">
+        </div>
+        <div>
+          <label for="login-password" class="block text-xs font-bold text-emerald-200 mb-1">Password</label>
+          <input id="login-password" name="password" type="password" x-model="loginForm.password" required
+            autocomplete="current-password"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950/80 border border-violet-400/35 text-white text-sm">
+        </div>
+
+        <button type="submit" :disabled="loading"
+          class="w-full py-3 rounded-xl bg-gradient-to-r from-violet-600 to-emerald-500 hover:from-violet-500 hover:to-emerald-400 text-white font-extrabold text-sm shadow-lg transition">
+          <span x-text="loading ? 'Verifying...' : 'Sign In to Official Console →'"></span>
+        </button>
+
+        <div class="pt-2 border-t border-violet-400/20 space-y-1.5">
+          <p class="text-[11px] font-semibold text-slate-300">Quick District Accounts (password: <code class="text-emerald-300">traffic123</code>)</p>
+          <div class="grid grid-cols-4 gap-1.5 text-[11px]">
+            <button type="button" @click="fillDemo('kurnool')" class="px-2 py-1.5 rounded-lg bg-violet-950/80 border border-violet-400/30 text-slate-100 font-semibold">kurnool</button>
+            <button type="button" @click="fillDemo('vijayawada')" class="px-2 py-1.5 rounded-lg bg-violet-950/80 border border-violet-400/30 text-slate-100 font-semibold">vijayawada</button>
+            <button type="button" @click="fillDemo('guntur')" class="px-2 py-1.5 rounded-lg bg-violet-950/80 border border-violet-400/30 text-slate-100 font-semibold">guntur</button>
+            <button type="button" @click="fillDemo('supervisor_ap')" class="px-2 py-1.5 rounded-lg bg-emerald-950/80 border border-emerald-400/35 text-emerald-200 font-semibold">supervisor</button>
+          </div>
+        </div>
+      </form>
+
+      <!-- Shared Cloudflare Turnstile CAPTCHA -->
+      <div class="space-y-1">
+        <div class="text-[11px] font-semibold text-slate-300 flex items-center justify-between">
+          <span>Security Verification (Cloudflare Turnstile)</span>
+          <span x-show="turnstileTestMode" class="text-[10px] text-emerald-300">Active</span>
+        </div>
+        <div id="turnstile-container" class="min-h-[65px] flex items-center justify-center rounded-xl bg-slate-950/50 border border-violet-400/20 p-1"></div>
+      </div>
+
+      <div x-show="resetMsg" class="p-3 rounded-xl bg-emerald-950/75 border border-emerald-400/50 text-emerald-100 text-xs font-medium" x-text="resetMsg"></div>
+      <div x-show="error" role="alert" class="p-3 rounded-xl bg-rose-950/75 border border-rose-400/50 text-rose-100 text-xs font-medium" x-text="error"></div>
+    </div>
+  </main>
+
+  <script>
+    function authApp() {
+      return {
+        roleTab: 'citizen',
+        citMode: 'login',
+        showForgot: false,
+        distDdOpen: false,
+        distSearch: '',
+        districtsList: [],
+        loading: false,
+        error: '',
+        resetMsg: '',
+        alreadyName: '',
+        alreadyUid: '',
+        httpsSwitchUrl: '',
+        turnstileToken: '',
+        turnstileSiteKey: '1x00000000000000000000AA',
+        turnstileTestMode: true,
+        widgetId: null,
+        loginForm: { username: '', password: '' },
+        citForm: { username: '', password: '', name: '', phone: '', district: 'Amalapuram (Konaseema)', lat: null, lng: null },
+        forgotForm: { identifier: '', new_password: '' },
+
+        async init() {
+          window.initChallanKarta3D('login-bg');
+          window.ChallanKarta.animateEntrance('.ck-auth-card');
+          fetch('/api/config/districts').then((r) => (r.ok ? r.json() : null)).then((d) => {
+            if (d && d.districts) this.districtsList = d.districts;
+          }).catch(() => {});
+
+          const existingCit = window.ChallanKarta.getCitizenUser();
+          const existingOff = window.ChallanKarta.getAuthUser();
+          if (existingCit) {
+            this.alreadyName = existingCit.name || existingCit.username;
+            this.alreadyUid = existingCit.user_uid || '';
+          } else if (existingOff) {
+            this.alreadyName = existingOff.name || existingOff.username;
+            this.alreadyUid = existingOff.user_uid || existingOff.badge_id || '';
+          }
+
+          if (!window.isSecureContext && window.location.hostname !== 'localhost') {
+            this.httpsSwitchUrl = `https://${window.location.hostname}:8443/login${window.location.search || ''}`;
+          }
+
+          if (navigator.geolocation) {
+            navigator.geolocation.getCurrentPosition(
+              async (pos) => {
+                this.citForm.lat = pos.coords.latitude;
+                this.citForm.lng = pos.coords.longitude;
+                try {
+                  const gr = await fetch(`/api/geocode/reverse?lat=${pos.coords.latitude}&lng=${pos.coords.longitude}`);
+                  if (gr.ok) {
+                    const gd = await gr.json();
+                    if (gd.district && gd.district !== 'Unknown') this.citForm.district = gd.district;
+                  }
+                } catch {}
+              },
+              () => {},
+              { enableHighAccuracy: true, timeout: 6000 }
+            );
+          }
+
+          try {
+            const cfgRes = await fetch('/api/auth/turnstile-config');
+            if (cfgRes.ok) {
+              const cfg = await cfgRes.json();
+              this.turnstileSiteKey = cfg.site_key || this.turnstileSiteKey;
+              this.turnstileTestMode = Boolean(cfg.test_mode);
+            }
+          } catch {}
+          this.renderTurnstile();
+        },
+
+        renderTurnstile() {
+          const tryRender = () => {
+            const container = document.getElementById('turnstile-container');
+            if (!container) return;
+            if (typeof turnstile !== 'undefined') {
+              this.widgetId = turnstile.render('#turnstile-container', {
+                sitekey: this.turnstileSiteKey,
+                theme: 'dark',
+                callback: (token) => { this.turnstileToken = token; },
+                'expired-callback': () => { this.turnstileToken = ''; },
+              });
+            } else {
+              setTimeout(tryRender, 250);
+            }
+          };
+          tryRender();
+        },
+
+        filteredDistricts() {
+          const q = (this.distSearch || '').trim().toLowerCase();
+          if (!q) return this.districtsList;
+          return this.districtsList.filter((d) =>
+            d.name.toLowerCase().includes(q) ||
+            (d.hq || '').toLowerCase().includes(q) ||
+            (d.code || '').toLowerCase().includes(q) ||
+            (d.cities || []).some((c) => c.toLowerCase().includes(q))
+          );
+        },
+
+        fillDemo(user) {
+          this.loginForm.username = user;
+          this.loginForm.password = 'traffic123';
+        },
+
+        fillCitizen(user, name, district) {
+          this.citMode = 'login';
+          this.citForm.username = user;
+          this.citForm.password = 'citizen123';
+          this.citForm.name = name;
+          this.citForm.district = district;
+        },
+
+        async submitCitizen(mode = 'login') {
+          this.error = '';
+          if (!this.turnstileToken) {
+            this.error = 'Please complete the security verification check first.';
+            return;
+          }
+          this.loading = true;
+          try {
+            const res = await fetch('/api/citizen/login', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', 'X-Device-FP': window.ChallanKarta.getDeviceFingerprint() },
+              body: JSON.stringify({ ...this.citForm, mode, cf_turnstile_token: this.turnstileToken }),
+            });
+            const data = await res.json();
+            if (!res.ok) {
+              this.error = data.detail || 'Citizen sign-in failed';
+              if (res.status === 404 && mode === 'login') {
+                this.citMode = 'register';
+              }
+              if (typeof turnstile !== 'undefined' && this.widgetId !== null) { turnstile.reset(this.widgetId); this.turnstileToken = ''; }
+              return;
+            }
+            window.ChallanKarta.saveCitizenAuth(data.access_token, data.citizen);
+            if (window.ChallanKartaV2V) window.ChallanKartaV2V.start();
+            const nextUrl = new URLSearchParams(window.location.search).get('next') || '/dashboard';
+            window.location.href = nextUrl;
+          } catch (err) {
+            this.error = 'Network error: ' + err.message;
+          } finally {
+            this.loading = false;
+          }
+        },
+
+        async submitForgot() {
+          this.error = '';
+          this.resetMsg = '';
+          if (!this.turnstileToken) {
+            this.error = 'Please complete the security verification check first.';
+            return;
+          }
+          this.loading = true;
+          try {
+            const res = await fetch('/api/citizen/forgot-password', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ ...this.forgotForm, cf_turnstile_token: this.turnstileToken }),
+            });
+            const data = await res.json();
+            if (!res.ok) {
+              this.error = data.detail || 'Could not reset password';
+              if (typeof turnstile !== 'undefined' && this.widgetId !== null) { turnstile.reset(this.widgetId); this.turnstileToken = ''; }
+              return;
+            }
+            this.resetMsg = data.message || 'Password updated! Sign in with your new password.';
+            this.citForm.username = data.username || this.forgotForm.identifier;
+            this.citForm.password = this.forgotForm.new_password;
+            this.showForgot = false;
+            if (typeof turnstile !== 'undefined' && this.widgetId !== null) { turnstile.reset(this.widgetId); this.turnstileToken = ''; }
+          } catch (err) {
+            this.error = 'Network error: ' + err.message;
+          } finally {
+            this.loading = false;
+          }
+        },
+
+        async submitLogin() {
+          this.error = '';
+          if (!this.turnstileToken) {
+            this.error = 'Please complete the security verification check first.';
+            return;
+          }
+          this.loading = true;
+          try {
+            const res = await fetch('/api/auth/login', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                ...this.loginForm,
+                device_fp: window.ChallanKarta.getDeviceFingerprint(),
+                cf_turnstile_token: this.turnstileToken,
+              }),
+            });
+            const data = await res.json();
+            if (!res.ok) {
+              this.error = data.detail || 'Login failed';
+              if (typeof turnstile !== 'undefined' && this.widgetId !== null) { turnstile.reset(this.widgetId); this.turnstileToken = ''; }
+              return;
+            }
+            window.ChallanKarta.saveAuth(data.access_token, data.user);
+            if (window.ChallanKartaV2V) window.ChallanKartaV2V.start();
+            const nextUrl = new URLSearchParams(window.location.search).get('next') || '/dashboard';
+            window.location.href = nextUrl;
+          } catch (err) {
+            this.error = 'Network error: ' + err.message;
+          } finally {
+            this.loading = false;
+          }
+        },
+      };
+    }
+  </script>
+</body>
+</html>

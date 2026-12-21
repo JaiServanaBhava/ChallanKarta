@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PetroFill &amp; Toll-Gate Fuel Help | ChallanKarta</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.3/dist/cdn.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <link rel="stylesheet" href="/assets/styles.css">
+  <script src="/assets/i18n.js"></script>
+  <script src="/assets/idb_store.js"></script>
+  <script src="/assets/accel.js"></script>
+  <script src="/assets/common.js"></script>
+  <script src="/assets/bg3d.js"></script>
+  <script src="/assets/govbar.js" defer></script>
+</head>
+<body class="min-h-screen text-slate-100 relative overflow-x-hidden" x-data="petroApp()" x-init="init()">
+  <canvas id="petro-bg" aria-hidden="true" class="fixed inset-0 -z-10 pointer-events-none"></canvas>
+
+  <header class="sticky top-0 z-30 glass-gov-strong border-b border-emerald-400/30">
+    <div class="w-full px-3 sm:px-6 lg:px-8 py-2.5 flex items-center justify-between gap-3">
+      <a href="/dashboard" class="flex items-center gap-2.5 font-bold text-white min-w-0">
+        <span class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-amber-400 text-slate-950 grid place-items-center text-sm font-black shrink-0">⛽</span>
+        <div class="min-w-0">
+          <h1 class="text-base sm:text-lg font-extrabold text-white truncate">PetroFill &amp; Toll-Gate Fuel Aid</h1>
+          <p class="text-[11px] text-emerald-300 truncate">Scans Nearby Petrol Pumps, Highway Toll Plazas &amp; Emergency Fuel Helplines</p>
+        </div>
+      </a>
+      <button type="button" @click="scanNearby()" class="px-3.5 py-2 rounded-xl bg-gradient-to-r from-violet-600 to-emerald-500 text-white text-xs font-extrabold shrink-0">
+        ⟳ Rescan Nearby
+      </button>
+    </div>
+  </header>
+
+  <main id="main-content" class="w-full max-w-6xl mx-auto px-3 sm:px-6 py-4 space-y-4">
+    <!-- Smart Fuel / Helpline Answer Banner -->
+    <section class="ck-card glass-gov rounded-2xl p-4 sm:p-5 border-2 border-amber-400/70 space-y-2.5">
+      <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+        <span class="px-2.5 py-0.5 rounded-full font-extrabold bg-emerald-500/20 border border-emerald-400/45 text-emerald-200"
+          x-text="loading ? 'Scanning GPS &amp; Overpass...' : `Source: ${data.source || 'directory'}${data.cache_hit ? ' (Cached Fast)' : ''}`"></span>
+        <span class="font-mono text-slate-300" x-text="`GPS: ${lat.toFixed(4)}, ${lng.toFixed(4)}`"></span>
+      </div>
+      <div class="text-sm sm:text-base font-extrabold text-white" x-text="data.help_answer || 'Locating nearest toll plazas and petrol stations...'"></div>
+      <div x-show="data.toll_aid_note" class="p-2.5 rounded-xl bg-amber-500/15 border border-amber-400/50 text-xs text-amber-100 font-semibold"
+        x-text="data.toll_aid_note"></div>
+      <div class="flex flex-wrap gap-2 pt-1 text-xs">
+        <template x-for="h in (data.helplines || [])" :key="h.label">
+          <a :href="`tel:${h.phone}`"
+            :class="h.highlight ? 'bg-amber-400 text-slate-950 border-amber-300 font-black hover:bg-amber-300' : 'bg-slate-950/85 border-emerald-400/45 text-emerald-200 font-bold hover:bg-emerald-500/20'"
+            class="px-3 py-1.5 rounded-xl border">
+            📞 <span x-text="`${h.label}: ${h.phone}`"></span>
+          </a>
+        </template>
+      </div>
+    </section>
+
+    <div class="grid lg:grid-cols-12 gap-4">
+      <div class="lg:col-span-6 ck-card glass-gov rounded-2xl p-3">
+        <div id="petro-map" class="h-80 sm:h-[440px] rounded-xl border border-violet-400/30 z-10"></div>
+      </div>
+
+      <div class="lg:col-span-6 space-y-4">
+        <!-- HIGHLIGHTED TOLL PLAZAS FIRST -->
+        <section class="ck-card glass-gov rounded-2xl p-4 space-y-2.5 border-2 border-amber-400/75 bg-amber-950/20">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="text-sm font-black text-amber-300 uppercase tracking-wider">★ Highlighted Toll Plazas (1033 Fuel &amp; Rescue Aid)</h2>
+            <span class="px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[10px] font-black">PRIORITY</span>
+          </div>
+          <p class="text-[11px] text-amber-100/85">Check emergency fuel assistance, patrol, crane &amp; ambulance availability directly via NHAI 1033.</p>
+          <div class="space-y-2 max-h-56 overflow-y-auto ck-scroll pr-1 text-xs">
+            <template x-for="t in (data.toll_gates || [])" :key="t.name + t.lat">
+              <div class="p-3 rounded-xl bg-amber-950/55 border-2 border-amber-400/60 flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="font-black text-white truncate" x-text="`★ ${t.name}`"></div>
+                  <div class="text-amber-200 font-semibold" x-text="`${t.distance_km} km away • ${t.services}`"></div>
+                </div>
+                <div class="flex flex-col gap-1 shrink-0 text-[11px]">
+                  <a :href="`tel:${t.phone}`" class="px-3 py-1.5 rounded-lg bg-amber-400 text-slate-950 font-black text-center">📞 <span x-text="t.phone"></span></a>
+                  <a :href="`https://www.google.com/maps/dir/?api=1&destination=${t.lat},${t.lng}`" target="_blank" rel="noopener"
+                    class="px-3 py-1 rounded-lg bg-slate-900 border border-amber-400/40 text-amber-200 font-bold text-center">Navigate</a>
+                </div>
+              </div>
+            </template>
+          </div>
+        </section>
+
+        <section class="ck-card glass-gov rounded-2xl p-4 space-y-2.5">
+          <h2 class="text-sm font-extrabold text-emerald-300 uppercase tracking-wider">⛽ Nearby Petrol Pumps</h2>
+          <div class="space-y-2 max-h-56 overflow-y-auto ck-scroll pr-1 text-xs">
+            <template x-for="p in (data.petrol_pumps || [])" :key="p.name + p.lat">
+              <div class="p-3 rounded-xl bg-slate-950/75 border border-violet-400/25 flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="font-extrabold text-white truncate" x-text="p.name"></div>
+                  <div class="text-slate-300" x-text="`${p.brand} • ${p.distance_km} km away`"></div>
+                  <div class="text-[11px] text-emerald-300 truncate" x-text="p.services"></div>
+                </div>
+                <div class="flex flex-col gap-1 shrink-0 text-[11px]">
+                  <a :href="`tel:${p.phone}`" class="px-3 py-1.5 rounded-lg bg-emerald-500 text-slate-950 font-extrabold text-center">📞 Call</a>
+                  <a :href="`https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}`" target="_blank" rel="noopener"
+                    class="px-3 py-1 rounded-lg bg-violet-600/80 text-white font-bold text-center">Navigate</a>
+                </div>
+              </div>
+            </template>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    function petroApp() {
+      const user = window.ChallanKarta.getCitizenUser() || window.ChallanKarta.getAuthUser() || {};
+      return {
+        lat: user.lat || 16.5787,
+        lng: user.lng || 82.0061,
+        loading: true,
+        data: {},
+        map: null,
+        markers: [],
+
+        init() {
+          window.initChallanKarta3D('petro-bg');
+          window.ChallanKarta.animateEntrance('.ck-card');
+          if (navigator.geolocation) {
+            navigator.geolocation.getCurrentPosition(
+              (pos) => { this.lat = pos.coords.latitude; this.lng = pos.coords.longitude; this.scanNearby(); },
+              () => { this.scanNearby(); },
+              { enableHighAccuracy: true, timeout: 6000 }
+            );
+          } else {
+            this.scanNearby();
+          }
+        },
+        async scanNearby() {
+          this.loading = true;
+          try {
+            const r = await fetch(`/api/nearby/petrol-toll?lat=${this.lat}&lng=${this.lng}`);
+            if (r.ok) {
+              this.data = await r.json();
+              this.$nextTick(() => this.drawMap());
+            }
+          } finally { this.loading = false; }
+        },
+        drawMap() {
+          const el = document.getElementById('petro-map');
+          if (!el || typeof L === 'undefined') return;
+          if (!this.map) {
+            this.map = L.map(el).setView([this.lat, this.lng], 13);
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '&copy; OpenStreetMap' }).addTo(this.map);
+          } else {
+            this.map.setView([this.lat, this.lng], 13);
+          }
+          this.markers.forEach((m) => this.map.removeLayer(m));
+          this.markers = [];
+          this.markers.push(L.circleMarker([this.lat, this.lng], { radius: 8, color: '#34d399', fillOpacity: 0.9 }).bindPopup('Your Location').addTo(this.map));
+          for (const p of (this.data.petrol_pumps || [])) {
+            this.markers.push(L.marker([p.lat, p.lng]).bindPopup(`⛽ ${p.name} (${p.distance_km} km)<br>Call: ${p.phone}`).addTo(this.map));
+          }
+          for (const t of (this.data.toll_gates || [])) {
+            this.markers.push(L.marker([t.lat, t.lng]).bindPopup(`🛣️ ${t.name} (${t.distance_km} km)<br>Call: ${t.phone}`).addTo(this.map));
+          }
+        },
+      };
+    }
+  </script>
+</body>
+</html>

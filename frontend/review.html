@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Adjudicate Report | ChallanKarta — Officer Review</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.3/dist/cdn.min.js"></script>
+  <script src="https://unpkg.com/wavesurfer.js@7/dist/wavesurfer.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <link rel="stylesheet" href="/assets/styles.css">
+  <script src="/assets/i18n.js"></script>
+  <script src="/assets/accel.js"></script>
+  <script src="/assets/common.js"></script>
+  <script src="/assets/bg3d.js"></script>
+  <script src="/assets/govbar.js" defer></script>
+</head>
+<body class="min-h-screen text-slate-100 relative overflow-x-hidden" x-data="reviewApp()" x-init="init()">
+  <canvas id="review-bg" aria-hidden="true" class="fixed inset-0 -z-10 pointer-events-none"></canvas>
+
+  <header class="glass-gov-strong border-b border-violet-400/25 sticky top-0 z-30">
+    <div class="w-full px-3 sm:px-6 lg:px-8 py-2.5 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <a href="/dashboard" class="px-3.5 py-2 rounded-xl bg-slate-900/80 border border-violet-400/30 hover:bg-violet-500/20 text-xs font-bold text-white">← Back to Queue</a>
+        <h1 class="text-base font-extrabold text-white" x-text="`Review Report ${report.id || ''}`"></h1>
+      </div>
+      <div id="ck-officer-controls" class="text-xs text-emerald-300 font-semibold" x-text="`${user.name || ''} (${user.district || ''})`"></div>
+    </div>
+  </header>
+
+  <main id="main-content" class="w-full px-3 sm:px-6 lg:px-8 py-5 space-y-6">
+    <div x-show="errorMsg" role="alert" class="p-4 rounded-xl bg-rose-950/75 border border-rose-400/50 text-rose-100 text-sm" x-text="errorMsg"></div>
+
+    <div x-show="report.id" class="grid lg:grid-cols-12 gap-6">
+      <section class="lg:col-span-7 space-y-4">
+        <div class="ck-card glass-gov rounded-2xl p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex gap-2">
+              <button type="button" @click="showAnnotated = true"
+                :class="showAnnotated ? 'bg-gradient-to-r from-violet-600 to-emerald-500 text-white' : 'bg-slate-900 text-slate-300 border border-violet-400/30'"
+                class="px-3 py-1.5 rounded-lg text-xs font-bold">AI Bounding Boxes</button>
+              <button type="button" @click="showAnnotated = false"
+                :class="!showAnnotated ? 'bg-gradient-to-r from-violet-600 to-emerald-500 text-white' : 'bg-slate-900 text-slate-300 border border-violet-400/30'"
+                class="px-3 py-1.5 rounded-lg text-xs font-bold">Original Evidence</button>
+            </div>
+            <button type="button" @click="zoomed = !zoomed" class="px-3 py-1.5 rounded-lg bg-slate-900 border border-violet-400/30 text-xs font-semibold text-slate-100"
+              x-text="zoomed ? 'Reset Zoom' : 'Zoom 1.6x'"></button>
+          </div>
+
+          <div class="rounded-xl overflow-auto bg-slate-950 border border-violet-400/30 max-h-[460px] flex items-center justify-center">
+            <template x-if="report.media_type === 'video' && !showAnnotated">
+              <video :src="report.media_path" controls class="w-full max-h-[440px]"></video>
+            </template>
+            <template x-if="report.media_type !== 'video' || showAnnotated">
+              <img :src="showAnnotated ? (report.annotated_path || report.media_path) : report.media_path"
+                :class="zoomed ? 'scale-150 cursor-zoom-out' : 'cursor-zoom-in'"
+                @click="zoomed = !zoomed"
+                alt="Violation evidence photo"
+                class="max-h-[440px] object-contain transition-transform origin-center">
+            </template>
+          </div>
+
+          <div x-show="report.audio_path" class="p-3 rounded-xl bg-slate-950/75 border border-violet-400/25 space-y-2">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-semibold text-emerald-200">Attached Audio Clip (Silencer / Noise)</span>
+              <button type="button" @click="toggleAudio()" class="px-2.5 py-1 rounded bg-emerald-500 text-slate-950 font-bold">Play / Pause</button>
+            </div>
+            <div id="officer-wave"></div>
+          </div>
+        </div>
+
+        <div class="ck-card glass-gov rounded-2xl p-4 space-y-2">
+          <div class="flex items-center justify-between text-xs">
+            <span class="font-bold text-white" x-text="`Location Pin • ${report.district} • Tier ${report.location_tier} (${report.location_confidence} confidence)`"></span>
+            <span class="text-emerald-300 tabular-nums" x-text="report.accuracy_m ? `±${report.accuracy_m}m` : ''"></span>
+          </div>
+          <p class="text-xs text-slate-300" x-text="report.address"></p>
+          <div id="review-map" class="h-56 rounded-xl border border-violet-400/30 z-10"></div>
+        </div>
+      </section>
+
+      <section class="lg:col-span-5 space-y-4">
+        <div class="ck-card glass-gov rounded-2xl p-5 space-y-4">
+          <div class="flex items-center justify-between gap-2">
+            <span class="px-3 py-1 rounded-full text-xs font-bold border" :class="badgeClass(report.status)" x-text="report.status"></span>
+            <span class="text-xs text-slate-300 tabular-nums" x-text="report.incident_datetime"></span>
+          </div>
+
+          <div>
+            <h2 class="text-xl font-extrabold text-white" x-text="report.violation"></h2>
+            <p class="text-xs text-emerald-300 mt-0.5" x-text="`${report.subtype || ''} • ${report.fine_section || ''}`"></p>
+          </div>
+
+          <div x-show="report.citizen_claimed" class="p-3 rounded-xl bg-amber-950/50 border border-amber-400/40 text-xs text-amber-200">
+            <strong>Citizen Claimed:</strong> <span x-text="report.citizen_claimed"></span>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3 text-xs">
+            <div class="p-3 rounded-xl bg-slate-950/75 border border-violet-400/25">
+              <label for="plate-override" class="block text-slate-300 mb-1">Detected Plate (Editable)</label>
+              <input id="plate-override" type="text" x-model="plateOverride"
+                class="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-violet-400/40 font-mono font-bold text-emerald-300 uppercase">
+            </div>
+            <div class="p-3 rounded-xl bg-slate-950/75 border border-violet-400/25">
+              <div class="text-slate-400">Vehicle Metadata</div>
+              <div class="font-semibold text-white mt-1" x-text="`${report.vehicle_color} ${report.vehicle_type}`"></div>
+              <div class="text-[11px] text-slate-300" x-text="`${report.person_count} person(s) • ${report.helmet_status}`"></div>
+            </div>
+            <div class="p-3 rounded-xl bg-slate-950/75 border border-violet-400/25">
+              <div class="text-slate-400">AI Confidence</div>
+              <div class="text-lg font-extrabold text-violet-300 tabular-nums" x-text="`${Math.round((report.confidence || 0) * 100)}%`"></div>
+            </div>
+            <div class="p-3 rounded-xl bg-slate-950/75 border border-violet-400/25">
+              <div class="text-slate-400">Authenticity / Reporter</div>
+              <div class="text-lg font-extrabold tabular-nums" :class="report.authenticity < 70 ? 'text-rose-300' : 'text-emerald-300'"
+                x-text="`${report.authenticity}/100`"></div>
+              <div class="text-[11px] text-slate-300" x-text="`Reporter Rep: ${reporter.score}/100`"></div>
+            </div>
+          </div>
+
+          <div x-show="report.is_ai_blocked || report.status === 'AI_BLOCKED'" x-cloak role="alert"
+            class="p-3 rounded-xl bg-rose-950/90 border-2 border-rose-400 text-rose-100 text-xs space-y-1">
+            <div class="font-black text-white" x-text="`🚫 AI IMAGE BLOCKED — Score ${report.ai_score || 0}/100`"></div>
+            <div x-text="report.ai_detection?.ai_label || 'AI-generated or AI-edited image detected.'"></div>
+          </div>
+
+          <div x-show="report.sticker && report.sticker.sticker_status && report.sticker.sticker_status !== 'NONE'" x-cloak
+            class="p-3 rounded-xl border-2 text-xs font-bold"
+            :class="report.sticker?.sticker_status === 'AUTHENTIC' ? 'bg-emerald-950/75 border-emerald-400 text-emerald-200' : 'bg-rose-950/80 border-rose-400 text-rose-100'">
+            <div x-text="report.sticker?.sticker_status === 'AUTHENTIC' ? `✓ AUTHENTIC ${report.sticker.sticker_type} PASS` : `⚠ FAKE / UNAUTHORIZED ${report.sticker?.sticker_type || 'VIP'} STICKER`"></div>
+            <div class="text-[11px] font-normal mt-0.5" x-text="report.sticker?.reason"></div>
+          </div>
+
+          <div class="p-3 rounded-xl bg-slate-950/70 border border-violet-400/25 space-y-1">
+            <div class="text-xs font-semibold text-emerald-300">Incident Summary</div>
+            <p class="text-xs text-slate-200 whitespace-pre-line" x-text="report.description"></p>
+          </div>
+
+          <ul class="text-xs text-slate-300 space-y-1">
+            <template x-for="(f, i) in (report.authenticity_flags || [])" :key="i">
+              <li x-text="`• ${f}`"></li>
+            </template>
+          </ul>
+
+          <div x-show="report.status !== 'APPROVED' && report.status !== 'REJECTED'" class="pt-3 border-t border-violet-400/20 space-y-3">
+            <button type="button" @click="approveReport()" :disabled="busy"
+              class="w-full py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-extrabold text-sm shadow-lg transition">
+              <span x-text="busy ? 'Issuing Challan...' : 'Approve & Issue Trilingual Challan (EN + తెలుగు + हिन्दी)'"></span>
+            </button>
+
+            <div class="flex gap-2">
+              <label for="reject-reason" class="visually-hidden">Rejection reason code</label>
+              <select id="reject-reason" x-model="rejectReason"
+                class="flex-1 px-3 py-2.5 rounded-xl bg-slate-950/80 border border-violet-400/35 text-xs text-white">
+                <option value="">Select reject reason…</option>
+                <option value="blurry">blurry (Media unclear)</option>
+                <option value="wrong_vehicle">wrong_vehicle (Plate/vehicle mismatch)</option>
+                <option value="duplicate">duplicate (Already reported)</option>
+                <option value="not_a_violation">not_a_violation (No offence seen)</option>
+                <option value="location_mismatch">location_mismatch (GPS invalid)</option>
+              </select>
+              <button type="button" @click="rejectReport()" :disabled="!rejectReason || busy"
+                class="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 disabled:opacity-40 text-white text-xs font-bold">
+                Reject (-10 Rep)
+              </button>
+            </div>
+          </div>
+
+          <div x-show="challan" x-cloak class="p-4 rounded-xl bg-emerald-950/50 border border-emerald-400/40 space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-emerald-300" x-text="`CHALLAN ISSUED: ${challan?.id}`"></span>
+              <a :href="`/challan?id=${encodeURIComponent(challan?.id || '')}`" class="text-xs text-white underline">Open Public Challan Page →</a>
+            </div>
+            <div class="text-xs text-slate-100 whitespace-pre-line bg-slate-950/75 p-3 rounded-lg border border-violet-400/25" x-text="challan?.text_en"></div>
+            <div class="text-xs text-emerald-100 whitespace-pre-line bg-slate-950/75 p-3 rounded-lg border border-emerald-400/25" x-text="challan?.text_te"></div>
+            <div x-show="challan?.text_hi" class="text-xs text-amber-100 whitespace-pre-line bg-slate-950/75 p-3 rounded-lg border border-amber-400/25" x-text="challan?.text_hi"></div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    function reviewApp() {
+      return {
+        user: {},
+        report: {},
+        challan: null,
+        reporter: { score: 100 },
+        allLocations: false,
+        showAnnotated: true,
+        zoomed: false,
+        plateOverride: '',
+        rejectReason: '',
+        busy: false,
+        errorMsg: '',
+        ws: null,
+
+        async init() {
+          window.initChallanKarta3D('review-bg');
+          if (!window.ChallanKarta.getAuthToken()) {
+            window.location.href = '/login';
+            return;
+          }
+          this.user = window.ChallanKarta.getAuthUser() || {};
+          const params = new URLSearchParams(window.location.search);
+          const id = params.get('id');
+          this.allLocations = params.get('all') === 'true';
+          if (!id) {
+            this.errorMsg = 'Missing report ID';
+            return;
+          }
+          await this.loadDetail(id);
+        },
+
+        badgeClass(s) {
+          return window.ChallanKarta.statusBadgeClass(s);
+        },
+
+        async loadDetail(id) {
+          const res = await window.ChallanKarta.authFetch(`/api/reports/${encodeURIComponent(id)}?all_locations=${this.allLocations}`);
+          const data = await res.json();
+          if (!res.ok) {
+            this.errorMsg = data.detail || 'Unable to load report';
+            return;
+          }
+          this.report = data.report;
+          this.challan = data.challan;
+          this.reporter = data.reporter || { score: 100 };
+          this.plateOverride = this.report.plate || '';
+          this.$nextTick(() => {
+            this.initMap();
+            this.initAudio();
+            window.ChallanKarta.animateEntrance('.ck-card');
+          });
+        },
+
+        initMap() {
+          const el = document.getElementById('review-map');
+          if (!el || typeof L === 'undefined' || !this.report.lat) return;
+          const map = L.map(el).setView([this.report.lat, this.report.lng], 16);
+          L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '&copy; OpenStreetMap' }).addTo(map);
+          L.marker([this.report.lat, this.report.lng]).addTo(map).bindPopup(this.report.address || this.report.district).openPopup();
+          if (this.report.accuracy_m) {
+            L.circle([this.report.lat, this.report.lng], { radius: this.report.accuracy_m, color: '#10b981', fillOpacity: 0.15 }).addTo(map);
+          }
+        },
+
+        initAudio() {
+          if (!this.report.audio_path || typeof WaveSurfer === 'undefined') return;
+          this.ws = WaveSurfer.create({
+            container: '#officer-wave',
+            waveColor: '#a78bfa',
+            progressColor: '#10b981',
+            height: 44,
+            url: this.report.audio_path,
+          });
+        },
+
+        toggleAudio() {
+          if (this.ws) this.ws.playPause();
+        },
+
+        async approveReport() {
+          this.busy = true;
+          this.errorMsg = '';
+          try {
+            const res = await window.ChallanKarta.authFetch(`/api/reports/${this.report.id}/approve`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ plate_override: this.plateOverride, all_locations: this.allLocations }),
+            });
+            const data = await res.json();
+            if (!res.ok) {
+              this.errorMsg = data.detail || 'Approval failed';
+              return;
+            }
+            this.challan = data.challan;
+            this.report.status = 'APPROVED';
+          } finally {
+            this.busy = false;
+          }
+        },
+
+        async rejectReport() {
+          if (!this.rejectReason) return;
+          this.busy = true;
+          this.errorMsg = '';
+          try {
+            const res = await window.ChallanKarta.authFetch(`/api/reports/${this.report.id}/reject`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ reason: this.rejectReason, all_locations: this.allLocations }),
+            });
+            const data = await res.json();
+            if (!res.ok) {
+              this.errorMsg = data.detail || 'Rejection failed';
+              return;
+            }
+            this.report.status = 'REJECTED';
+            this.reporter.score = data.reporter_new_score;
+          } finally {
+            this.busy = false;
+          }
+        },
+      };
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,32 @@
+# Python & caches
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.venv/
+venv/
+env/
+
+# Environment & secrets
+.env
+.env.*
+
+# Runtime database, private TLS keys, & Cloudflare runtime artifacts
+data/*.db
+data/*.db-wal
+data/*.db-shm
+data/certs/
+data/cloudflare_url.txt
+
+# Runtime uploaded media (auto-recreated & seeded on startup)
+uploads/
+
+# Large OS binaries (download cloudflared locally instead of committing)
+bin/*.exe
+bin/cloudflared*
+
+# OS / IDE files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Contest Challan (Defence Petition) | ChallanKarta</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.3/dist/cdn.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+  <link rel="stylesheet" href="/assets/styles.css">
+  <script src="/assets/i18n.js"></script>
+  <script src="/assets/accel.js"></script>
+  <script src="/assets/common.js"></script>
+  <script src="/assets/bg3d.js"></script>
+  <script src="/assets/govbar.js" defer></script>
+</head>
+<body class="min-h-screen text-slate-100 relative overflow-x-hidden" x-data="defenceApp()" x-init="init()">
+  <canvas id="def-bg" aria-hidden="true" class="fixed inset-0 -z-10 pointer-events-none"></canvas>
+
+  <header class="sticky top-0 z-30 glass-gov-strong border-b border-violet-400/25">
+    <div class="w-full px-3 sm:px-6 lg:px-8 py-2.5 flex items-center justify-between">
+      <a href="/citizen" class="px-3.5 py-2 rounded-xl bg-slate-900/80 border border-violet-400/30 text-slate-100 text-xs font-bold">← Back to Lookup</a>
+      <span class="text-sm font-extrabold text-emerald-300">Citizen Defence Petition</span>
+    </div>
+  </header>
+
+  <main id="main-content" class="w-full max-w-4xl mx-auto px-3 sm:px-6 py-6 space-y-6">
+    <section class="ck-card glass-gov rounded-2xl p-6 space-y-5">
+      <div>
+        <span class="text-xs font-bold uppercase tracking-wider text-rose-200 bg-rose-500/20 border border-rose-400/40 px-3 py-1 rounded-full">Free Citizen Petition • Officer Re-Review</span>
+        <h1 data-i18n="defence_title" class="text-2xl font-extrabold text-white mt-2.5">Contest / Petition This Challan</h1>
+        <p class="text-sm text-emerald-300 font-medium mt-1" x-show="challan.id" x-text="`Challan ${challan.id} • Vehicle ${challan.plate} • ${challan.violation}`"></p>
+      </div>
+
+      <form x-show="!submitted" @submit.prevent="submitDefence()" class="space-y-4">
+        <div>
+          <label for="def-reason" class="block text-sm font-semibold text-slate-200 mb-1">
+            Why is this challan incorrect? <span aria-hidden="true">*</span>
+          </label>
+          <textarea id="def-reason" rows="4" x-model="reason" required minlength="5"
+            placeholder="e.g., Number plate was misread; my car was parked in another city (toll receipt attached)..."
+            class="w-full px-3.5 py-2.5 rounded-xl border border-violet-400/35 bg-slate-950/75 text-sm text-white placeholder-slate-400"></textarea>
+        </div>
+
+        <div>
+          <label for="def-evidence" class="block text-sm font-semibold text-slate-200 mb-1">
+            Upload Counter-Evidence (Photo, Video, or Toll/Parking Receipt)
+          </label>
+          <input id="def-evidence" type="file" accept="image/*,video/*,.pdf" @change="file = $event.target.files?.[0] || null"
+            class="w-full text-sm text-slate-300 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:bg-emerald-500 file:text-slate-950 file:font-bold">
+        </div>
+
+        <div x-show="errorMsg" role="alert" class="p-3 rounded-xl bg-rose-950/75 border border-rose-400/50 text-rose-100 text-xs font-medium" x-text="errorMsg"></div>
+
+        <button type="submit" :disabled="busy"
+          class="w-full py-3.5 rounded-xl bg-gradient-to-r from-rose-600 to-violet-600 hover:from-rose-500 hover:to-violet-500 text-white font-extrabold text-sm shadow-lg transition">
+          <span x-text="busy ? 'Submitting Petition...' : 'Submit Defence Petition (Moves to UNDER REVIEW)'"></span>
+        </button>
+      </form>
+
+      <div x-show="submitted" x-cloak class="p-5 rounded-xl bg-emerald-950/50 border border-emerald-400/40 space-y-3 text-center">
+        <h2 class="text-lg font-extrabold text-emerald-200">Petition Filed — Status: UNDER REVIEW</h2>
+        <p class="text-xs text-slate-200" x-text="`Defence Case ${defenceId} has been queued for ${challan.district || 'District'} reviewer re-review.`"></p>
+        <a :href="`/challan?id=${encodeURIComponent(challanId)}`"
+          class="inline-block px-5 py-2.5 rounded-xl bg-emerald-500 text-slate-950 text-xs font-extrabold">
+          View Updated Challan Status History →
+        </a>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    function defenceApp() {
+      return {
+        challanId: '',
+        challan: {},
+        reason: '',
+        file: null,
+        busy: false,
+        submitted: false,
+        defenceId: '',
+        errorMsg: '',
+
+        async init() {
+          window.initChallanKarta3D('def-bg');
+          window.ChallanKarta.animateEntrance('.ck-card');
+          this.challanId = new URLSearchParams(window.location.search).get('challan_id') || '';
+          if (!this.challanId) {
+            this.errorMsg = 'Missing challan_id query parameter.';
+            return;
+          }
+          const res = await fetch(`/api/public/challans/${encodeURIComponent(this.challanId)}`);
+          if (res.ok) {
+            const data = await res.json();
+            this.challan = data.challan || {};
+          }
+        },
+
+        async submitDefence() {
+          this.busy = true;
+          this.errorMsg = '';
+          const form = new FormData();
+          form.append('reason', this.reason);
+          if (this.file) form.append('evidence', this.file);
+          try {
+            const res = await fetch(`/api/challans/${encodeURIComponent(this.challanId)}/defence`, {
+              method: 'POST',
+              body: form,
+            });
+            const data = await res.json();
+            if (!res.ok) {
+              this.errorMsg = data.detail || 'Submission failed';
+              return;
+            }
+            this.defenceId = data.defence_id;
+            this.submitted = true;
+          } finally {
+            this.busy = false;
+          }
+        },
+      };
+    }
+  </script>
+</body>
+</html>

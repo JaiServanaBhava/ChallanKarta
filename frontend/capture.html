@@ -1,0 +1,1590 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Report Traffic Violation | ChallanKarta — Andhra Pradesh</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.3/dist/cdn.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/compressorjs@1.2.1/dist/compressor.min.js"></script>
+  <script src="https://unpkg.com/wavesurfer.js@7/dist/wavesurfer.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <link rel="stylesheet" href="/assets/styles.css">
+  <script src="/assets/i18n.js"></script>
+  <script src="/assets/idb_store.js"></script>
+  <script src="/assets/accel.js"></script>
+  <script src="/assets/common.js"></script>
+  <script src="/assets/bg3d.js"></script>
+  <script src="/assets/govbar.js" defer></script>
+</head>
+<body class="min-h-screen text-slate-100 relative overflow-x-hidden">
+  <canvas id="bg-canvas" aria-hidden="true" class="fixed inset-0 -z-10 pointer-events-none"></canvas>
+
+  <header class="sticky top-0 z-30 glass-gov-strong border-b border-violet-400/25">
+    <div class="w-full px-3 sm:px-6 lg:px-8 py-2.5 flex items-center justify-between gap-3">
+      <a href="/" class="flex items-center gap-2.5 font-bold text-white min-w-0">
+        <span class="w-10 h-10 rounded-xl bg-gradient-to-br from-violet-500 to-emerald-500 text-slate-950 grid place-items-center text-xs font-black shadow-lg shadow-emerald-500/20 shrink-0">CK</span>
+        <span class="min-w-0">
+          <span class="block text-base sm:text-lg leading-tight font-extrabold truncate" data-i18n="brand_name">ChallanKarta</span>
+          <span class="block text-[11px] font-medium text-emerald-300 truncate" data-i18n="brand_sub">AP Citizen Traffic &amp; AI e-Challan Portal</span>
+        </span>
+      </a>
+    </div>
+  </header>
+
+  <main id="main-content" class="w-full px-3 sm:px-6 lg:px-8 py-2.5 sm:py-4 space-y-4" x-data="captureApp()" x-init="init()">
+    <!-- Logged-In Reminder Strip (Shown ONLY once signed in) -->
+    <div x-show="activeUser" x-cloak class="ck-card glass-gov rounded-xl px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+      <div class="flex flex-wrap items-center gap-2 min-w-0">
+        <span class="px-2.5 py-0.5 rounded-full font-extrabold bg-emerald-500/20 border border-emerald-400/45 text-emerald-200"
+          x-text="`✓ ${activeUser?.name || ''}`"></span>
+        <span class="text-slate-200 truncate" x-text="`ID: ${activeUser?.user_uid || activeUser?.badge_id || ''} • ${activeUser?.district || 'AP'}`"></span>
+      </div>
+      <a x-show="httpsSwitchUrl" x-cloak :href="httpsSwitchUrl" class="px-2.5 py-1 rounded-lg bg-amber-500/20 border border-amber-400/50 text-amber-200 font-bold">🔓 HTTPS (:8443)</a>
+    </div>
+
+    <!-- Rate Limit Alert -->
+    <div x-show="rate.daily_remaining <= 0" x-cloak role="alert" class="p-3.5 rounded-xl bg-rose-950/75 border border-rose-400/50 text-rose-100 text-xs font-bold">
+      Daily reporting limit (10 reports/day per device) reached. Thank you for helping keep roads safe — please try again tomorrow.
+    </div>
+
+    <!-- ABOVE THE FOLD: Mobile puts Upload Vault FIRST on top without scroll! -->
+    <section x-show="stage === 'input'" class="grid lg:grid-cols-12 gap-3.5 items-stretch">
+      <!-- GPS LOCKER & Town Selector (Second on Mobile) -->
+      <div class="order-2 lg:order-1 lg:col-span-4 ck-card ck-interactive-card ck-tilt glass-gov rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-3">
+        <div class="space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <span class="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider px-2.5 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-200">
+              ✓ Mandatory Evidence Lock
+            </span>
+            <span class="text-[11px] font-semibold text-emerald-300" x-text="wasmStatus"></span>
+          </div>
+
+          <!-- Big Pulsing GPS Radar Locker Card -->
+          <div class="p-3.5 rounded-2xl bg-slate-950/75 border-2 transition space-y-2.5"
+            :class="gps.lat ? 'border-emerald-400/60 shadow-lg shadow-emerald-950/50' : 'border-amber-400/50'">
+            <div class="flex items-center gap-3">
+              <div class="relative w-12 h-12 rounded-xl bg-slate-900 border border-emerald-400/40 grid place-items-center shrink-0">
+                <span class="absolute inset-0 rounded-xl border-2 border-emerald-400/50 ck-radar-ping" x-show="gps.lat"></span>
+                <svg aria-hidden="true" viewBox="0 0 24 24" class="w-6 h-6" :class="gps.lat ? 'text-emerald-400' : 'text-amber-400'" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M12 21s-6-5.3-6-10a6 6 0 1112 0c0 4.7-6 10-6 10z"/><circle cx="12" cy="11" r="2.5"/>
+                </svg>
+              </div>
+              <div class="min-w-0">
+                <div class="text-[11px] font-extrabold uppercase tracking-wider" :class="gps.lat ? 'text-emerald-300' : 'text-amber-300'"
+                  x-text="gps.lat ? `GPS LOCKED (${gps.districtHint})` : 'GPS LOCK PENDING'"></div>
+                <div class="text-xs sm:text-sm font-bold text-white truncate" x-text="gps.lat ? `${gps.lat.toFixed(5)}, ${gps.lng.toFixed(5)}` : 'Waiting for coordinates'"></div>
+                <div class="text-[11px] text-slate-300 truncate" x-text="gps.accuracy_m ? `Precision: ±${gps.accuracy_m}m` : gps.statusText"></div>
+              </div>
+            </div>
+            <button type="button" @click="requestGPS()"
+              class="w-full py-2 px-3 rounded-xl bg-gradient-to-r from-violet-600/85 to-emerald-500/85 hover:from-violet-500 hover:to-emerald-400 text-white text-xs font-extrabold transition shadow">
+              ⟳ Lock / Refresh Live GPS
+            </button>
+            <!-- 3D Animated AP All-26 District Selector Dropdown (PC / Desktop Only) -->
+            <div class="hidden lg:block pt-1.5 border-t border-violet-400/20 space-y-1.5 ck-3d-dd">
+              <span class="block text-[10px] font-bold text-emerald-200 uppercase tracking-wider">Pick Any AP District (26 Districts)</span>
+              <button type="button" @click="distDdOpen = !distDdOpen"
+                class="ck-3d-dd-btn w-full px-3 py-2 rounded-xl bg-slate-900/95 border border-violet-400/45 text-left flex items-center justify-between gap-2 text-xs text-white font-bold">
+                <span class="truncate" x-text="selectedTown || 'Choose AP District / Town...'"></span>
+                <span class="text-emerald-300 text-xs transition-transform" :class="distDdOpen ? 'rotate-180' : ''">▾</span>
+              </button>
+              <div x-show="distDdOpen" x-cloak @click.outside="distDdOpen = false"
+                class="ck-3d-dd-panel absolute z-40 left-0 right-0 mt-1 rounded-2xl bg-slate-950/95 border border-emerald-400/45 p-2 space-y-1.5">
+                <input type="text" x-model="distSearch" placeholder="Search town (e.g. Amalapuram, Nandyal)..."
+                  class="w-full px-2.5 py-1.5 rounded-xl bg-slate-900 border border-violet-400/35 text-xs text-white placeholder-slate-400">
+                <div class="max-h-52 overflow-y-auto ck-scroll space-y-1 pr-1">
+                  <template x-for="d in filteredDistricts()" :key="d.name">
+                    <button type="button" @click="selectTownFallback(d.name); distDdOpen = false; distSearch = ''"
+                      class="ck-3d-dd-item w-full px-2.5 py-2 rounded-xl text-left flex items-center justify-between gap-2 text-xs"
+                      :class="selectedTown === d.name ? 'bg-emerald-500/25 border border-emerald-400/60 text-white font-extrabold' : 'bg-slate-900/75 hover:bg-violet-500/20 text-slate-200'">
+                      <div class="min-w-0">
+                        <div class="truncate font-bold" x-text="d.name"></div>
+                        <div class="text-[10px] text-slate-400 truncate" x-text="d.hq || (d.cities || []).join(', ')"></div>
+                      </div>
+                      <span class="px-1.5 py-0.5 rounded bg-violet-500/25 border border-violet-400/40 font-mono text-[10px] text-emerald-200 shrink-0" x-text="d.code"></span>
+                    </button>
+                  </template>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Quota + Reporter Score -->
+        <div class="grid grid-cols-2 gap-3 text-xs pt-2 border-t border-violet-400/20">
+          <div class="p-3 rounded-xl bg-slate-950/70 border border-violet-400/25">
+            <div class="text-slate-400 text-[10px] uppercase font-bold">Daily Quota</div>
+            <div class="text-lg font-extrabold text-emerald-300 tabular-nums mt-0.5" x-text="`${rate.daily_remaining}/${rate.daily_limit}`"></div>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-950/70 border border-violet-400/25">
+            <div class="text-slate-400 text-[10px] uppercase font-bold">Reputation</div>
+            <div class="text-lg font-extrabold tabular-nums mt-0.5" :class="rate.reputation_score < 50 ? 'text-rose-300' : 'text-violet-300'"
+              x-text="`${rate.reputation_score}/100`"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- BIG 3D UPLOAD & DRAG VAULT (First on Mobile without scroll!) -->
+      <div class="order-1 lg:order-2 lg:col-span-8 ck-card glass-gov rounded-2xl p-3.5 sm:p-5 flex flex-col justify-between gap-3 ck-vault-3d">
+        <div class="space-y-2.5 flex-1 flex flex-col">
+          <!-- Mode Tabs -->
+          <div class="grid grid-cols-2 gap-2 p-1 bg-slate-950/80 rounded-xl border border-violet-400/25" role="tablist" aria-label="Evidence input method">
+            <button type="button" role="tab" :aria-selected="mode === 'gallery'" @click="switchMode('gallery')"
+              :class="mode === 'gallery' ? 'bg-gradient-to-r from-violet-600 to-emerald-500 text-white shadow' : 'text-slate-300 hover:text-white'"
+              class="py-2 sm:py-2.5 px-3 rounded-lg text-xs sm:text-sm font-extrabold transition" data-i18n="tab_gallery">
+              Upload / Drag from Gallery
+            </button>
+            <button type="button" role="tab" :aria-selected="mode === 'camera'" @click="switchMode('camera')"
+              :class="mode === 'camera' ? 'bg-gradient-to-r from-violet-600 to-emerald-500 text-white shadow' : 'text-slate-300 hover:text-white'"
+              class="py-2 sm:py-2.5 px-3 rounded-lg text-xs sm:text-sm font-extrabold transition" data-i18n="tab_camera">
+              Live Camera / Live AI Vision
+            </button>
+          </div>
+
+          <!-- BIG 3D Drag & Upload Vault -->
+          <div x-show="mode === 'gallery'" class="flex-1 flex flex-col gap-2.5">
+            <label for="gallery-input"
+              @click="guardUploadClick($event)"
+              @dragover.prevent="isDragging = true"
+              @dragleave.prevent="isDragging = false"
+              @drop.prevent="handleDrop($event)"
+              :class="isDragging ? 'is-dragging border-emerald-300 bg-emerald-500/15' : 'border-emerald-400/55 bg-slate-950/45 hover:bg-slate-950/65'"
+              class="ck-vault-box flex-1 min-h-[155px] sm:min-h-[210px] flex flex-col items-center justify-center border-2 border-dashed rounded-2xl p-4 sm:p-6 cursor-pointer text-center relative overflow-hidden">
+
+              <!-- Empty Vault Visual -->
+              <template x-if="selectedFiles.length === 0">
+                <div class="space-y-2 max-w-md mx-auto">
+                  <div class="w-12 h-12 sm:w-16 sm:h-16 mx-auto rounded-2xl bg-gradient-to-br from-violet-600/40 to-emerald-500/40 border border-emerald-400/50 grid place-items-center shadow-lg shadow-emerald-950/50">
+                    <svg aria-hidden="true" viewBox="0 0 24 24" class="w-7 h-7 sm:w-8 sm:h-8 text-emerald-200" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>
+                    </svg>
+                  </div>
+                  <div class="text-sm sm:text-lg font-extrabold text-white">Drop Photo(s) / Video Into Vault or Tap to Upload</div>
+                  <div class="text-[11px] sm:text-xs text-slate-300">Auto-detects Helmet, Triple Riding, Plates &amp; MLA/MP Stickers • Up to 5 files</div>
+                </div>
+              </template>
+
+              <!-- Photos Flown Into Vault Box -->
+              <template x-if="selectedFiles.length > 0">
+                <div class="w-full space-y-2.5" @click.stop>
+                  <div class="flex items-center justify-between text-xs px-1">
+                    <span class="font-extrabold text-emerald-300" x-text="`✓ ${selectedFiles.length}/5 Evidence Item(s) Locked in Vault`"></span>
+                    <div class="flex gap-3">
+                      <label for="gallery-input" class="text-violet-300 font-bold cursor-pointer hover:underline">+ Add More</label>
+                      <button type="button" @click.prevent="clearFiles()" class="text-rose-300 font-bold hover:underline">Clear</button>
+                    </div>
+                  </div>
+                  <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+                    <template x-for="(item, idx) in selectedFiles" :key="item.uid">
+                      <div class="ck-fly-into-box relative rounded-xl overflow-hidden border-2 border-emerald-400/60 bg-slate-950 h-28 shadow-lg">
+                        <img x-show="item.isImage" :src="item.previewUrl" alt="Evidence inside vault" class="w-full h-full object-cover">
+                        <video x-show="!item.isImage" :src="item.previewUrl" class="w-full h-full object-cover" muted></video>
+                        <span class="absolute bottom-1 left-1 px-1.5 py-0.5 rounded text-[9px] font-mono font-bold"
+                          :class="item.aiBlocked ? 'bg-rose-600 text-white' : 'bg-slate-950/85 text-emerald-300'"
+                          x-text="item.aiBlocked ? '🚫 AI IMAGE' : item.wasmBadge"></span>
+                        <button type="button" @click.prevent="removeFile(idx)" aria-label="Remove attachment"
+                          class="absolute top-1 right-1 w-6 h-6 rounded-full bg-slate-950/90 text-white text-xs grid place-items-center">×</button>
+                      </div>
+                    </template>
+                  </div>
+                </div>
+              </template>
+
+              <input id="gallery-input" type="file" accept="image/*,video/*" multiple class="sr-only" @change="handleGalleryFiles($event)">
+            </label>
+          </div>
+
+          <!-- Live Camera + Real-Time Live AI Vision -->
+          <div x-show="mode === 'camera'" class="flex-1 flex flex-col gap-2.5">
+            <div class="relative rounded-2xl overflow-hidden bg-slate-950 border border-violet-400/35 flex-1 min-h-[220px] flex items-center justify-center">
+              <video x-ref="liveVideo" autoplay playsinline muted class="w-full h-full object-cover"></video>
+              <canvas x-ref="liveOverlay" class="absolute inset-0 w-full h-full pointer-events-none"></canvas>
+
+              <div x-show="liveAiActive" class="absolute top-2.5 right-2.5 px-3 py-1 rounded-full bg-emerald-500/95 text-slate-950 text-[11px] font-extrabold flex items-center gap-1.5 shadow">
+                <span class="w-2 h-2 rounded-full bg-slate-950 animate-ping"></span>
+                <span>LIVE AI VISION</span>
+              </div>
+
+              <div x-show="liveAiActive && liveNarration"
+                class="absolute bottom-2.5 left-2.5 right-2.5 px-3 py-2 rounded-xl bg-slate-950/90 border border-emerald-400/50 text-xs font-bold flex items-center justify-between gap-2"
+                :class="liveFindingsCount > 0 ? 'text-rose-200 border-rose-400/70' : 'text-emerald-200'">
+                <span class="truncate" x-text="liveNarration"></span>
+                <span class="font-mono text-[10px] text-violet-300 shrink-0" x-text="liveLatencyMs ? `${liveLatencyMs}ms` : ''"></span>
+              </div>
+
+              <div x-show="isRecordingVideo" class="absolute top-2.5 left-2.5 px-3 py-1 rounded-full bg-rose-600 text-white text-xs font-bold flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full bg-white animate-pulse"></span>
+                <span x-text="`REC ${recordSeconds}s / 10s`"></span>
+              </div>
+              <div x-show="!cameraActive" class="absolute inset-0 flex flex-col items-center justify-center text-slate-200 p-4 text-center">
+                <p class="text-sm font-semibold mb-3">Enable device camera for photo, 5–10s video, or real-time Live AI Vision</p>
+                <button type="button" @click="startCamera()" class="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold">
+                  Enable Camera
+                </button>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap gap-2 justify-center">
+              <button type="button" @click="toggleLiveAI()" :disabled="!cameraActive"
+                :class="liveAiActive ? 'bg-rose-600 hover:bg-rose-500 text-white' : 'bg-gradient-to-r from-violet-600 to-emerald-500 text-white'"
+                class="px-3.5 py-2 rounded-xl disabled:opacity-40 text-xs font-extrabold shadow transition">
+                <span x-text="liveAiActive ? 'Stop Live AI Vision' : '✦ Start Live AI Vision'"></span>
+              </button>
+              <button type="button" @click="snapPhoto()" :disabled="!cameraActive || isRecordingVideo"
+                class="px-3.5 py-2 rounded-xl bg-emerald-500 disabled:opacity-40 text-slate-950 text-xs font-extrabold hover:bg-emerald-400">
+                Capture Photo
+              </button>
+              <button type="button" x-show="!isRecordingVideo" @click="startVideoRecord()" :disabled="!cameraActive"
+                class="px-3.5 py-2 rounded-xl bg-violet-600 disabled:opacity-40 text-white text-xs font-bold hover:bg-violet-500">
+                Record 5–10s Video
+              </button>
+              <button type="button" x-show="isRecordingVideo" @click="stopVideoRecord()"
+                class="px-3.5 py-2 rounded-xl bg-rose-600 text-white text-xs font-bold hover:bg-rose-500">
+                Stop (<span x-text="recordSeconds"></span>s)
+              </button>
+              <button type="button" @click="flipCamera()" :disabled="!cameraActive"
+                class="px-3.5 py-2 rounded-xl bg-slate-800 text-slate-100 border border-slate-600 text-xs font-semibold hover:bg-slate-700">
+                Flip
+              </button>
+            </div>
+          </div>
+
+          <!-- Compact Optional Description + Smart Conditional Audio -->
+          <div class="grid sm:grid-cols-12 gap-2.5 items-center">
+            <div class="sm:col-span-7">
+              <label for="citizen-claimed" class="visually-hidden">Optional description</label>
+              <input id="citizen-claimed" type="text" x-model="citizenClaimed"
+                placeholder="Optional note (e.g. parked in no parking zone, loud silencer)"
+                class="w-full px-3.5 py-2 rounded-xl border border-violet-400/30 bg-slate-950/75 text-xs text-white placeholder-slate-400">
+            </div>
+            <div class="sm:col-span-5 flex flex-wrap gap-1">
+              <template x-for="chip in quickClaims" :key="chip">
+                <button type="button" @click="citizenClaimed = chip"
+                  class="px-2 py-1 rounded-full text-[10px] font-semibold bg-violet-500/20 hover:bg-emerald-500/25 border border-violet-400/30 text-slate-100 transition"
+                  x-text="chip"></button>
+              </template>
+            </div>
+          </div>
+
+          <!-- Smart Conditional Audio Bar (shown ONLY after photo attached and no video attached) -->
+          <div x-show="(!hasVideo() && selectedFiles.some(f => f.isImage)) || audioPreviewUrl" x-cloak
+            class="p-3 rounded-xl bg-slate-950/65 border border-emerald-400/30 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span class="font-bold text-emerald-200">Optional Exhaust/Silencer Audio Clip</span>
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" x-show="!isRecordingAudio" @click="startAudioRecord()" class="px-2.5 py-1 rounded-lg bg-violet-600 text-white font-bold">Record Audio</button>
+              <button type="button" x-show="isRecordingAudio" @click="stopAudioRecord()" class="px-2.5 py-1 rounded-lg bg-rose-600 text-white font-bold">Stop Audio</button>
+              <label for="audio-upload" class="px-2.5 py-1 rounded-lg bg-slate-800 border border-violet-400/30 text-slate-100 font-bold cursor-pointer">
+                Upload Audio
+                <input id="audio-upload" type="file" accept="audio/*" class="sr-only" @change="handleAudioFile($event)">
+              </label>
+              <button type="button" x-show="audioPreviewUrl" @click="toggleWavePlay()" class="px-2.5 py-1 rounded-lg bg-emerald-500 text-slate-950 font-bold">Play/Pause</button>
+              <button type="button" x-show="audioPreviewUrl" @click="clearAudio()" class="text-rose-300 font-semibold">Remove</button>
+            </div>
+            <canvas x-ref="micCanvas" x-show="isRecordingAudio" height="42" class="w-full rounded bg-slate-950 mt-1"></canvas>
+            <div x-show="audioPreviewUrl" x-ref="waveformEl" class="w-full rounded bg-slate-950 p-1 mt-1"></div>
+          </div>
+          <div x-show="hasVideo()" x-cloak class="px-3 py-2 rounded-xl bg-emerald-950/40 border border-emerald-400/35 text-[11px] text-emerald-200 font-semibold">
+            ✓ Video clip captures motion &amp; audio context together — separate sound upload hidden.
+          </div>
+        </div>
+
+        <div class="space-y-2">
+          <!-- Instant AI-Image Pre-Check Alert -->
+          <div x-show="precheckAiBlocked" x-cloak role="alert"
+            class="p-3 rounded-xl bg-rose-950/90 border-2 border-rose-400 text-rose-100 text-xs space-y-1">
+            <div class="font-black text-rose-200">🚫 AI IMAGE DETECTED — SUBMISSION BLOCKED</div>
+            <div x-text="precheckAiMessage"></div>
+            <div class="text-[11px] text-rose-300">Remove the AI-generated or edited image (ChatGPT / Gemini / GPT / etc.) and upload an authentic camera photo.</div>
+          </div>
+          <label class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-rose-950/50 border border-rose-400/40 text-xs text-rose-100 cursor-pointer select-none">
+            <span class="font-bold">⚡ Auto-Send Accidents / Hit &amp; Run / Fire / Disaster to Police SOS (No Submit)</span>
+            <input type="checkbox" x-model="autoSendSos" @change="toggleAutoSendSos()" class="accent-rose-500 w-4 h-4 shrink-0">
+          </label>
+          <div x-show="errorMsg" role="alert" class="p-2.5 rounded-xl bg-rose-950/75 border border-rose-400/50 text-rose-100 text-xs font-medium" x-text="errorMsg"></div>
+          <button type="button" @click="submitForAnalysis()" :disabled="selectedFiles.length === 0 || precheckAiBlocked || rate.daily_remaining <= 0"
+            data-i18n="analyze_btn"
+            class="w-full py-3.5 px-6 rounded-xl bg-gradient-to-r from-violet-600 via-purple-600 to-emerald-500 hover:from-violet-500 hover:to-emerald-400 disabled:opacity-45 disabled:cursor-not-allowed text-white font-extrabold text-sm sm:text-base shadow-lg shadow-emerald-950/50 transition">
+            <span x-text="precheckAiBlocked ? '🚫 Blocked — AI Image Cannot Be Submitted' : 'Analyze Evidence with AI →'"></span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- STEP 2: Animated AI Pipeline & Cyber Laser Scanner (PC + Mobile) -->
+    <section x-show="stage === 'analyzing'" x-cloak class="glass-gov rounded-2xl p-5 sm:p-6 space-y-5" aria-live="polite">
+      <div class="flex items-center justify-between gap-2">
+        <h2 class="text-base sm:text-lg font-extrabold text-white">AI Violation &amp; Toll-Gate Plate Scanner Running…</h2>
+        <span class="text-xs font-bold text-emerald-200 bg-emerald-500/20 border border-emerald-400/40 px-3 py-1 rounded-full animate-pulse" x-text="analysisStepLabel"></span>
+      </div>
+      <div class="grid grid-cols-5 gap-1.5 sm:gap-2 text-center text-[10px] sm:text-xs font-extrabold">
+        <template x-for="(s, idx) in stepNames" :key="s.key">
+          <div class="p-2 rounded-lg border transition-all duration-300"
+            :class="currentStepIndex >= idx ? 'bg-gradient-to-r from-violet-600 to-emerald-500 text-white border-emerald-400 shadow' : 'bg-slate-950/70 text-slate-400 border-violet-400/20'">
+            <span x-text="s.label"></span>
+          </div>
+        </template>
+      </div>
+      <div class="ck-meter"><div class="ck-meter-fill" :style="`width: ${(currentStepIndex + 1) * 20}%`"></div></div>
+      <div class="grid sm:grid-cols-2 gap-4 items-center">
+        <div class="ck-scan-wrap h-52 sm:h-56 rounded-xl bg-slate-950 border border-emerald-400/40 flex items-center justify-center">
+          <img x-show="selectedFiles[0]?.isImage" :src="selectedFiles[0]?.previewUrl" alt="Scanning preview" class="max-h-full max-w-full object-contain opacity-85">
+          <div x-show="!selectedFiles[0]?.isImage" class="w-full h-full skeleton"></div>
+          <div class="ck-scan-beam"></div>
+        </div>
+        <div class="space-y-3 text-xs">
+          <div class="p-3 rounded-xl bg-slate-950/75 border border-violet-400/30 font-semibold text-emerald-200 space-y-1">
+            <div x-text="currentStepIndex >= 1 ? '✓ Detecting vehicle, riders & helmet compliance...' : '⏳ Uploading encrypted media...'"></div>
+            <div x-text="currentStepIndex >= 2 ? '✓ Toll-Gate Wiener Motion-Deblur + Fast OCR running...' : '⏳ Extracting plate region...'"></div>
+            <div x-text="currentStepIndex >= 3 ? '✓ Fetching violations & non-PII vehicle details...' : '⏳ Computing authenticity & location...'"></div>
+          </div>
+          <div class="h-8 rounded-lg skeleton"></div>
+          <div class="h-8 rounded-lg skeleton w-3/4"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- STEP 3: Locked Read-Only AI-Verified Form (Verify Violations & Vehicle Details, Then Submit) -->
+    <section x-show="stage === 'review'" x-cloak class="glass-gov rounded-2xl p-4 sm:p-6 space-y-5">
+      <!-- AI-GENERATED / AI-EDITED IMAGE HARD BLOCK BANNER (NO IMAGE, NO DATA SHOWN!) -->
+      <div x-show="isReportAiBlocked()" x-cloak role="alert"
+        class="p-6 rounded-2xl bg-rose-950/90 border-2 border-rose-400 text-rose-100 space-y-3 shadow-xl text-center">
+        <div class="w-14 h-14 mx-auto rounded-2xl bg-rose-600/35 border-2 border-rose-400 grid place-items-center text-2xl">🚫</div>
+        <div class="text-lg sm:text-xl font-black text-white">AI / Edited Image Detected — Data Hidden &amp; Blocked</div>
+        <div class="inline-block px-3.5 py-1 rounded-full text-xs font-mono font-black bg-rose-600 text-white"
+          x-text="`AI Score: ${report.ai_score || report.ai_detection?.ai_score || 0}/100 (Limit: ${report.ai_detection?.threshold || 55})`"></div>
+        <div class="text-xs font-bold text-rose-200" x-text="report.ai_detection?.ai_label || 'AI-generated or AI-edited media detected.'"></div>
+        <ul class="text-xs text-rose-100/95 space-y-1 max-w-xl mx-auto text-left list-disc list-inside bg-slate-950/55 p-3 rounded-xl border border-rose-400/35">
+          <template x-for="(reason, ri) in (report.ai_detection?.reasons || [])" :key="ri">
+            <li x-text="reason"></li>
+          </template>
+        </ul>
+        <p class="text-xs text-rose-200 max-w-lg mx-auto">
+          Images generated or edited in ChatGPT, Gemini, GPT, or any AI/photo editor cannot be submitted. No image or violation data is displayed.
+        </p>
+        <div class="pt-2">
+          <button type="button" @click="resetFlow()" class="px-6 py-2.5 rounded-xl bg-white text-slate-950 font-extrabold text-xs hover:bg-slate-200">
+            Upload Another Authentic Photo
+          </button>
+        </div>
+      </div>
+
+      <!-- INVALID / RANDOM IMAGE BANNER (NO VEHICLE, NO HUMAN, OR NO NUMBER PLATE -> NO IMAGE, NO DATA!) -->
+      <div x-show="!isReportAiBlocked() && isReportInvalid()" x-cloak role="alert"
+        class="p-6 rounded-2xl bg-amber-950/85 border-2 border-amber-400 text-amber-100 space-y-3 shadow-xl text-center">
+        <div class="w-14 h-14 mx-auto rounded-2xl bg-amber-500/25 border-2 border-amber-400 grid place-items-center text-2xl">⚠</div>
+        <div class="text-lg sm:text-xl font-black text-white">No Valid Traffic Violation Evidence Detected</div>
+        <p class="text-xs sm:text-sm text-amber-100 max-w-xl mx-auto"
+          x-text="report.invalid_reason || 'This image does not clearly contain a vehicle, human/rider, and readable number plate.'"></p>
+        <div class="pt-2">
+          <button type="button" @click="resetFlow()" class="px-6 py-2.5 rounded-xl bg-amber-400 text-slate-950 font-extrabold text-xs hover:bg-amber-300">
+            Try Another Photo
+          </button>
+        </div>
+      </div>
+
+      <div x-show="!isReportHidden()" class="space-y-5">
+      <!-- ANIMATED / MOVIE / CGI OR NORMAL NO-VIOLATION PHOTO (ALL DETAILS SHOWN) -->
+      <div x-show="report.incident_analysis?.is_fictional_or_animated || report.status === 'NO_VIOLATION'" x-cloak role="status"
+        class="p-4 sm:p-5 rounded-2xl bg-indigo-950/85 border-2 border-indigo-400 text-indigo-100 space-y-2 shadow-lg">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="font-black text-sm sm:text-base text-white"
+            x-text="report.incident_analysis?.is_fictional_or_animated ? '🎬 No Violation Found — Animated / Movie / CGI Clip' : (String(report.violation || '').includes('Irrelevant') ? '📷 Live Capture: Irrelevant / Not Considered' : '✅ Normal Photo — No Traffic Violation Detected (Not Considered)')"></div>
+          <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-indigo-400 text-slate-950"
+            x-text="String(report.violation || '').includes('Irrelevant') ? 'NOT CONSIDERED' : 'NO FINE / NO SOS'"></span>
+        </div>
+        <p class="text-xs text-indigo-100"
+          x-text="report.incident_analysis?.is_fictional_or_animated ? report.incident_analysis?.summary : (String(report.violation || '').includes('Irrelevant') ? 'Verified real live camera capture — classified as Irrelevant / Not Considered for fine because no traffic violation or emergency was detected.' : 'Authentic normal photo with no traffic violation detected. Scan details are shown below; not considered for challan.')"></p>
+        <div class="flex flex-wrap gap-1.5 text-[11px]">
+          <template x-for="sig in (report.incident_analysis?.evidence_signals || [])" :key="sig">
+            <span class="px-2 py-0.5 rounded bg-slate-950 border border-indigo-400/40 text-indigo-200" x-text="sig"></span>
+          </template>
+        </div>
+      </div>
+
+      <!-- EMERGENCY HIT & RUN / ACCIDENT / FIRE / DISASTER BANNER (DUAL VIOLATION + SOS) -->
+      <div x-show="report.incident_analysis?.is_emergency_incident" x-cloak role="alert"
+        class="p-4 sm:p-5 rounded-2xl bg-rose-950/90 border-2 border-rose-400 text-rose-100 space-y-2.5 shadow-xl">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="font-black text-sm sm:text-base text-white"
+            x-text="`🚨 ${report.incident_analysis?.incident_type || 'Emergency Incident Detected'}`"></div>
+          <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-rose-500 text-white"
+            x-text="report.incident_analysis?.severity || 'CRITICAL'"></span>
+        </div>
+        <p class="text-xs text-rose-100" x-text="report.incident_analysis?.summary || ''"></p>
+        <div x-show="(report.incident_analysis?.detected_violations || []).length > 0" class="flex flex-wrap gap-1.5 text-[11px]">
+          <template x-for="v in (report.incident_analysis?.detected_violations || [])" :key="v.id">
+            <span class="px-2 py-0.5 rounded bg-slate-950 border border-amber-400/50 text-amber-200 font-bold"
+              x-text="`⚖️ ${v.name}`"></span>
+          </template>
+        </div>
+        <div class="flex flex-wrap gap-2 pt-1">
+          <a :href="report.auto_sos_id ? `/sos?auto_id=${encodeURIComponent(report.auto_sos_id)}` : '/sos'"
+            class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-black text-xs">
+            🚨 Open Police SOS Dispatch &amp; Evidence
+          </a>
+        </div>
+      </div>
+
+      <!-- CONTEXT-AWARE MORE EVIDENCE (VIDEO REQUIRED) BANNER -->
+      <div x-show="needsMoreEvidence()" x-cloak role="alert"
+        class="p-4 sm:p-5 rounded-2xl bg-amber-950/80 border-2 border-amber-400 text-amber-100 space-y-2.5 shadow-lg">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="font-black text-sm sm:text-base text-white">🎥 More Evidence Required — Upload 5–10s Video</div>
+          <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-amber-400 text-slate-950">NO AUTO-FINE</span>
+        </div>
+        <ul class="text-xs text-amber-100 space-y-1 list-disc list-inside">
+          <template x-for="r in (report.evidence_decision?.evidence_reasons || [])" :key="r">
+            <li x-text="r"></li>
+          </template>
+        </ul>
+        <div class="flex flex-wrap gap-2 text-[11px]">
+          <span x-show="report.evidence_decision?.possible_pushing_bike"
+            class="px-2 py-0.5 rounded bg-slate-900 border border-amber-400/50 text-amber-200 font-bold">🚲 Possible Pushing / Walking Bike</span>
+          <span x-show="report.evidence_decision?.vehicle_occlusion"
+            class="px-2 py-0.5 rounded bg-slate-900 border border-amber-400/50 text-amber-200 font-bold">🚗 Another Vehicle Ahead / Occlusion</span>
+        </div>
+        <div class="flex flex-wrap gap-2 pt-1">
+          <button type="button" @click="resetFlow()" class="px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs">
+            🎥 Upload 5–10s Video Evidence
+          </button>
+          <button type="button" @click="confirmSubmit(true)" :disabled="confirming"
+            class="px-4 py-2 rounded-xl bg-slate-900 border border-amber-400/60 hover:bg-slate-800 text-amber-100 font-bold text-xs">
+            Submit for Manual Review Only (No Auto-Fine)
+          </button>
+        </div>
+      </div>
+
+      <div x-show="report.demo_banner" class="p-3 rounded-xl bg-amber-950/60 border border-amber-400/40 text-amber-200 text-xs font-semibold" x-text="report.demo_banner"></div>
+
+      <div x-show="report.location_tier === 'D' || report.status === 'NEEDS_LOCATION'" role="alert"
+        class="p-4 rounded-xl bg-rose-950/75 border-2 border-rose-400 text-rose-100 space-y-3">
+        <div class="font-bold text-sm">Location Required (Mandatory Evidence)</div>
+        <p class="text-xs">Neither photo EXIF GPS nor device GPS was found. Please enable browser location to submit this report.</p>
+        <button type="button" @click="retryLocationForReport()" class="px-4 py-2 rounded-lg bg-rose-600 text-white text-xs font-bold hover:bg-rose-500">
+          Enable Location &amp; Attach GPS
+        </button>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <span class="text-xs font-bold uppercase tracking-wider"
+            :class="isReportAiBlocked() ? 'text-rose-300' : 'text-emerald-300'"
+            x-text="isReportAiBlocked() ? '🚫 BLOCKED — AI / Edited Image Detected' : '🔒 Verified Violation Form (Multi-Vehicle Comparison Ready)'"></span>
+          <h2 class="text-xl font-extrabold text-white" x-text="report.violation"></h2>
+          <p class="text-xs text-slate-300" x-text="`${report.subtype || ''} • ${report.fine_section || ''}`"></p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="px-2.5 py-1 rounded-full text-[11px] font-mono font-bold border"
+            :class="isReportAiBlocked() ? 'bg-rose-600/30 border-rose-400 text-rose-100' : 'bg-emerald-500/15 border-emerald-400/40 text-emerald-200'"
+            x-text="`AI Score: ${report.ai_score || 0}/100`"></span>
+          <span class="px-3 py-1 rounded-full text-xs font-mono font-bold bg-violet-950 border border-violet-400/40 text-violet-200" x-text="report.id"></span>
+        </div>
+      </div>
+
+      <!-- MULTI-VEHICLE & MULTI-PLATE COMPARISON PANEL (Strictly Plate-Detected Only!) -->
+      <div x-show="(report.complaints || []).length > 0" x-cloak
+        class="p-3.5 sm:p-4 rounded-2xl bg-slate-950/75 border border-violet-400/35 space-y-3 text-xs">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div class="text-[11px] font-extrabold uppercase tracking-wider text-emerald-300">
+              Multi-Vehicle Comparison &amp; Multi-Complaint Queue
+            </div>
+            <div class="text-[11px] text-slate-300"
+              x-text="`${report.comparison_summary?.total_vehicles || 0} vehicle(s) • ${report.comparison_summary?.total_plates_detected || 0} plate(s) detected • ${report.comparison_summary?.deblurred_count || 0} deblurred • ${report.comparison_summary?.skipped_no_plate_count || 0} skipped (no plate)`"></div>
+          </div>
+          <button type="button" x-show="!isReportAiBlocked() && eligibleComplaintsCount() > 0" @click="selectAllEligibleComplaints()"
+            class="px-2.5 py-1 rounded-lg bg-violet-600/80 hover:bg-violet-500 text-white text-[11px] font-bold">
+            Select All With Plate (<span x-text="eligibleComplaintsCount()"></span>)
+          </button>
+        </div>
+
+        <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+          <template x-for="item in (report.complaints || [])" :key="item.item_id">
+            <label class="p-3 rounded-xl border-2 transition flex flex-col gap-2"
+              :class="!item.eligible_for_complaint || isReportAiBlocked()
+                ? 'bg-slate-900/50 border-slate-700/70 opacity-65 cursor-not-allowed'
+                : (selectedComplaintIds.includes(item.item_id)
+                  ? 'bg-emerald-950/40 border-emerald-400 cursor-pointer'
+                  : 'bg-slate-900/80 border-violet-400/30 cursor-pointer')">
+              <div class="flex items-start justify-between gap-2">
+                <div class="flex items-center gap-2 min-w-0">
+                  <input type="checkbox"
+                    :value="item.item_id"
+                    :checked="selectedComplaintIds.includes(item.item_id)"
+                    :disabled="!item.eligible_for_complaint || isReportAiBlocked()"
+                    @change="toggleComplaintId(item.item_id)"
+                    class="w-4 h-4 accent-emerald-500 rounded shrink-0">
+                  <div class="min-w-0">
+                    <div class="font-extrabold text-white truncate" x-text="`${item.item_id} • ${item.vehicle_type}`"></div>
+                    <div class="text-[10px] text-slate-300 truncate" x-text="`${item.vehicle_color} • ${item.person_count} person(s)`"></div>
+                  </div>
+                </div>
+                <span class="px-2 py-0.5 rounded-full text-[9px] font-black uppercase shrink-0"
+                  :class="isReportAiBlocked() ? 'bg-rose-600/40 text-rose-100' : (item.plate_detected ? 'bg-emerald-500/25 text-emerald-200 border border-emerald-400/50' : 'bg-slate-700/70 text-slate-300')"
+                  x-text="isReportAiBlocked() ? 'AI BLOCKED' : (item.plate_detected ? 'PLATE OK' : 'NO PLATE')"></span>
+              </div>
+              <div class="flex items-center justify-between gap-2 bg-slate-950/80 rounded-lg p-2 border border-violet-400/20">
+                <div class="min-w-0">
+                  <div class="text-[9px] text-slate-400 uppercase font-bold">Number Plate</div>
+                  <div class="font-mono font-extrabold text-sm truncate"
+                    :class="item.plate_detected ? 'text-emerald-300' : 'text-rose-300'"
+                    x-text="item.plate_detected ? item.plate : 'NOT DETECTED'"></div>
+                  <div x-show="item.plate_deblur?.deblur_applied" class="text-[9px] text-amber-300 font-semibold"
+                    x-text="`Deblurred ${item.plate_deblur?.before_blur || 0} → ${item.plate_deblur?.after_blur || 0}`"></div>
+                </div>
+                <img x-show="item.plate_preview_url" :src="item.plate_preview_url" alt="Detected plate crop"
+                  class="h-9 w-20 object-contain rounded border border-emerald-400/40 bg-black shrink-0">
+              </div>
+              <div class="font-bold text-slate-100 truncate" x-text="item.violation"></div>
+            </label>
+          </template>
+        </div>
+      </div>
+
+      <div class="grid md:grid-cols-2 gap-5">
+        <div class="space-y-3">
+          <div class="rounded-xl overflow-hidden border border-violet-400/30 bg-slate-950">
+            <img :src="report.annotated_path || report.media_path" alt="AI annotated violation evidence" class="w-full max-h-72 object-contain mx-auto">
+          </div>
+          <!-- Toll-Gate Deblurred Plate Crop Preview -->
+          <div x-show="report.plate_deblur?.plate_preview_url" x-cloak class="p-3 rounded-xl bg-slate-950/80 border border-emerald-400/40 flex items-center justify-between gap-3 text-xs">
+            <div>
+              <div class="text-[10px] font-extrabold uppercase text-emerald-300">Toll-Gate ANPR Deblur Filter</div>
+              <div class="font-semibold text-white" x-text="report.plate_deblur?.filter_used || 'Standard Crop'"></div>
+              <div class="text-[10px] text-slate-300" x-text="`Blur Variance: ${report.plate_deblur?.blur_score || 0} • OCR Conf: ${Math.round((report.plate_confidence || 0) * 100)}%`"></div>
+            </div>
+            <img :src="report.plate_deblur?.plate_preview_url" alt="Clarified license plate" class="h-12 w-28 object-contain rounded border border-emerald-400/50 bg-black">
+          </div>
+          <div class="grid grid-cols-2 gap-2 text-xs">
+            <div class="p-3 rounded-xl bg-slate-950/70 border border-violet-400/25">
+              <div class="text-slate-400">AI Confidence</div>
+              <div class="text-lg font-extrabold text-violet-300 tabular-nums" x-text="`${Math.round((report.confidence || 0) * 100)}%`"></div>
+            </div>
+            <div class="p-3 rounded-xl bg-slate-950/70 border border-violet-400/25">
+              <div class="text-slate-400">Authenticity Score</div>
+              <div class="text-lg font-extrabold tabular-nums" :class="(report.authenticity || 0) < 70 ? 'text-rose-300' : 'text-emerald-300'"
+                x-text="`${report.authenticity || 0}/100`"></div>
+            </div>
+          </div>
+          <ul class="text-xs text-slate-300 space-y-1 bg-slate-950/60 p-3 rounded-xl border border-violet-400/20">
+            <template x-for="(flag, i) in (report.authenticity_flags || [])" :key="i">
+              <li x-text="`• ${flag}`"></li>
+            </template>
+          </ul>
+        </div>
+
+        <div class="space-y-3 text-xs">
+          <!-- Locked Read-Only Violation + Full Non-PII Vehicle Details Form -->
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[10px] font-bold text-slate-400 mb-0.5">Violation Fetched (Locked)</label>
+              <input type="text" readonly :value="report.violation" class="ck-locked-field w-full px-2.5 py-2 rounded-xl bg-slate-950/80 border border-violet-400/35 font-bold text-white">
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold text-slate-400 mb-0.5">Vehicle Plate (Locked)</label>
+              <input type="text" readonly :value="report.plate" class="ck-locked-field w-full px-2.5 py-2 rounded-xl bg-slate-950/80 border border-emerald-400/45 font-mono font-extrabold text-emerald-300">
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold text-slate-400 mb-0.5">Company &amp; Model (Non-PII)</label>
+              <input type="text" readonly :value="report.vehicle_info ? `${report.vehicle_info.company_name} (${report.vehicle_info.model_name})` : report.vehicle_make" class="ck-locked-field w-full px-2.5 py-2 rounded-xl bg-slate-950/80 border border-violet-400/35 font-semibold text-white">
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold text-slate-400 mb-0.5">Registered State &amp; RTO</label>
+              <input type="text" readonly :value="report.vehicle_info ? `${report.vehicle_info.state} • ${report.vehicle_info.rto_code}` : report.district" class="ck-locked-field w-full px-2.5 py-2 rounded-xl bg-slate-950/80 border border-violet-400/35 font-semibold text-white">
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold text-slate-400 mb-0.5">Mfg Year, Type &amp; Color</label>
+              <input type="text" readonly :value="report.vehicle_info ? `${report.vehicle_info.manufacture_year} • ${report.vehicle_type} (${report.vehicle_color})` : `${report.vehicle_color} ${report.vehicle_type}`" class="ck-locked-field w-full px-2.5 py-2 rounded-xl bg-slate-950/80 border border-violet-400/35 font-semibold text-white">
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold text-slate-400 mb-0.5">Fuel &amp; Insurance Status</label>
+              <input type="text" readonly :value="report.vehicle_info ? `${report.vehicle_info.fuel_type} • ${report.vehicle_info.insurance_status}` : 'Verified'" class="ck-locked-field w-full px-2.5 py-2 rounded-xl bg-slate-950/80 border border-violet-400/35 font-semibold text-emerald-200">
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold text-slate-400 mb-0.5">Riders / Helmet</label>
+              <input type="text" readonly :value="`${report.person_count} person(s) • ${report.helmet_status}`" class="ck-locked-field w-full px-2.5 py-2 rounded-xl bg-slate-950/80 border border-violet-400/35 font-semibold text-white">
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold text-slate-400 mb-0.5">Date &amp; Time</label>
+              <input type="text" readonly :value="report.incident_datetime" class="ck-locked-field w-full px-2.5 py-2 rounded-xl bg-slate-950/80 border border-violet-400/35 font-semibold text-white">
+            </div>
+          </div>
+
+          <div x-show="report.sticker && report.sticker.sticker_status && report.sticker.sticker_status !== 'NONE'" x-cloak
+            class="p-3 rounded-xl border-2 font-bold text-xs"
+            :class="report.sticker?.sticker_status === 'AUTHENTIC' ? 'bg-emerald-950/75 border-emerald-400 text-emerald-200' : 'bg-rose-950/80 border-rose-400 text-rose-100'">
+            <div x-text="report.sticker?.sticker_status === 'AUTHENTIC' ? `✓ AUTHENTIC ${report.sticker.sticker_type} STICKER VERIFIED` : `⚠ FAKE / UNAUTHORIZED ${report.sticker?.sticker_type || 'VIP'} STICKER`"></div>
+            <div class="text-[11px] font-normal mt-0.5" x-text="report.sticker?.reason"></div>
+          </div>
+
+          <div class="p-3 rounded-xl bg-slate-950/70 border border-violet-400/25">
+            <div class="text-xs text-slate-400 mb-1">Auto-Generated Incident Description</div>
+            <p class="text-xs text-slate-200 whitespace-pre-line" x-text="report.description"></p>
+          </div>
+
+          <div class="p-3 rounded-xl bg-slate-950/70 border border-violet-400/25 space-y-2">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-bold text-white" x-text="`Location Tier ${report.location_tier} (${report.location_confidence} confidence)`"></span>
+              <span class="px-2.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 font-bold" x-text="report.district"></span>
+            </div>
+            <p class="text-xs text-slate-300" x-text="report.address"></p>
+            <p x-show="report.location_tier === 'B' || report.location_tier === 'C'" class="text-[11px] text-amber-300 font-semibold">
+              Single-source GPS — drag the map pin if needed to refine exact spot (auto re-geocodes).
+            </p>
+            <div id="confirm-map" class="h-44 rounded-lg border border-violet-400/30 z-10"></div>
+          </div>
+        </div>
+      </div>
+
+      <div x-show="errorMsg" role="alert" class="p-3 rounded-xl bg-rose-950/75 border border-rose-400/50 text-rose-100 text-sm" x-text="errorMsg"></div>
+
+      <div class="flex flex-wrap gap-3 pt-2">
+        <button type="button" @click="confirmSubmit()"
+          :disabled="isReportAiBlocked() || report.location_tier === 'D' || confirming || (hasMultipleVehicles() && selectedComplaintIds.length === 0)"
+          data-i18n="confirm_btn"
+          class="flex-1 py-3.5 px-6 rounded-xl disabled:opacity-45 disabled:cursor-not-allowed font-extrabold text-base shadow-lg transition"
+          :class="isReportAiBlocked() ? 'bg-rose-700 text-white' : 'bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950'">
+          <span x-text="isReportAiBlocked() ? '🚫 Blocked — AI / Edited Image Cannot Be Submitted' : (confirming ? 'Submitting...' : (selectedComplaintIds.length > 1 ? `Submit ${selectedComplaintIds.length} Complaints (Plates Verified) →` : 'Confirm & Submit Report (1 Tap)'))"></span>
+        </button>
+        <button type="button" @click="resetFlow()" class="px-4 py-3.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-violet-400/30 text-slate-100 font-semibold text-sm">
+          Start Over
+        </button>
+      </div>
+      </div>
+    </section>
+
+    <!-- STEP 4: Confirmation Done -->
+    <section x-show="stage === 'submitted'" x-cloak class="glass-gov rounded-2xl p-8 text-center space-y-4">
+      <div class="w-16 h-16 mx-auto rounded-full bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 grid place-items-center text-2xl font-bold">✓</div>
+      <h2 class="text-2xl font-extrabold text-white" x-text="submittedBatchIds.length > 1 ? `${submittedBatchIds.length} Complaints Submitted` : 'Report Submitted to Enforcement Queue'"></h2>
+      <p class="text-sm text-slate-300 max-w-md mx-auto">
+        <span x-text="submittedBatchIds.length > 1 ? `Batch IDs: ${submittedBatchIds.join(', ')}` : `Report ${report.id}`"></span>
+        has been routed to the <strong class="text-white" x-text="report.district"></strong> Traffic Enforcement Queue with status <strong class="text-violet-300" x-text="report.status"></strong>.
+      </p>
+      <div class="flex flex-wrap justify-center gap-3 pt-2">
+        <button type="button" @click="resetFlow()" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-violet-600 to-emerald-500 text-white font-bold text-sm">
+          Report Another Violation
+        </button>
+        <a href="/citizen" class="px-5 py-2.5 rounded-xl bg-slate-800 border border-violet-400/30 text-slate-100 font-semibold text-sm">
+          Public Challan Lookup
+        </a>
+      </div>
+    </section>
+
+    <!-- BELOW THE FOLD: Live Telemetry Graphs + How It Works + Full Violations Catalog -->
+    <section x-show="stage === 'input'" class="space-y-6 pt-2">
+      <!-- Live Telemetry Analytics Graphs -->
+      <div class="ck-card glass-gov rounded-2xl p-5 sm:p-6 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <span class="text-xs font-bold uppercase tracking-wider text-emerald-300">✓ Live Civic Telemetry</span>
+            <h2 class="text-xl font-extrabold text-white mt-0.5">Statewide Enforcement Analytics</h2>
+          </div>
+          <div class="flex gap-3 text-xs">
+            <span class="px-3 py-1 rounded-full bg-slate-950/80 border border-violet-400/30 font-bold text-white tabular-nums" x-text="`Reports: ${publicStats.total_reports}`"></span>
+            <span class="px-3 py-1 rounded-full bg-slate-950/80 border border-emerald-400/35 font-bold text-emerald-300 tabular-nums" x-text="`Challans: ${publicStats.total_challans}`"></span>
+            <span class="px-3 py-1 rounded-full bg-slate-950/80 border border-violet-400/30 font-bold text-violet-200 tabular-nums" x-text="`Avg Auth: ${publicStats.avg_authenticity}%`"></span>
+          </div>
+        </div>
+
+        <div class="grid md:grid-cols-2 gap-4 text-xs">
+          <div class="p-4 rounded-xl bg-slate-950/70 border border-violet-400/25 space-y-2.5">
+            <h3 class="font-bold text-emerald-300 uppercase tracking-wider text-[11px]">Reports by AP District</h3>
+            <template x-for="d in publicStats.by_district" :key="d.district">
+              <div class="space-y-1">
+                <div class="flex justify-between font-semibold">
+                  <span x-text="d.district"></span>
+                  <span class="tabular-nums text-emerald-300" x-text="d.cnt"></span>
+                </div>
+                <div class="h-2 rounded-full bg-slate-900 overflow-hidden">
+                  <div class="h-full bg-gradient-to-r from-violet-500 to-emerald-400 transition-all duration-700"
+                    :style="`width: ${Math.min(100, Math.round((d.cnt / Math.max(1, publicStats.total_reports)) * 180))}%`"></div>
+                </div>
+              </div>
+            </template>
+          </div>
+
+          <div class="p-4 rounded-xl bg-slate-950/70 border border-violet-400/25 space-y-2.5">
+            <h3 class="font-bold text-violet-300 uppercase tracking-wider text-[11px]">Top Detected Violations</h3>
+            <template x-for="v in publicStats.by_violation" :key="v.violation">
+              <div class="space-y-1">
+                <div class="flex justify-between font-semibold gap-2">
+                  <span class="truncate" x-text="v.violation"></span>
+                  <span class="tabular-nums text-violet-300 shrink-0" x-text="v.cnt"></span>
+                </div>
+                <div class="h-2 rounded-full bg-slate-900 overflow-hidden">
+                  <div class="h-full bg-gradient-to-r from-emerald-500 to-violet-400 transition-all duration-700"
+                    :style="`width: ${Math.min(100, Math.round((v.cnt / Math.max(1, publicStats.total_reports)) * 220))}%`"></div>
+                </div>
+              </div>
+            </template>
+          </div>
+        </div>
+      </div>
+
+      <!-- How ChallanKarta Works -->
+      <div class="ck-card glass-gov rounded-2xl p-5 sm:p-6 space-y-4">
+        <div>
+          <span class="text-xs font-bold uppercase tracking-wider text-emerald-300">How This App Works</span>
+          <h2 class="text-xl font-extrabold text-white mt-0.5">4-Step Zero-Touch AI Enforcement Pipeline</h2>
+        </div>
+        <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+          <div class="p-4 rounded-xl bg-slate-950/70 border border-violet-400/25 space-y-1.5">
+            <div class="text-emerald-300 font-extrabold">1. Capture or Upload</div>
+            <p class="text-slate-300">Drag &amp; drop photos/videos, record a clip, or run <strong>Live AI Vision</strong>. Frame brightness and EXIF GPS are verified automatically.</p>
+          </div>
+          <div class="p-4 rounded-xl bg-slate-950/70 border border-violet-400/25 space-y-1.5">
+            <div class="text-emerald-300 font-extrabold">2. Multi-Pass Object Detection</div>
+            <p class="text-slate-300">YOLO detects riders, helmets, vehicles, and phones, then our Scene-Graph Rules Engine identifies triple riding, wrong-side driving, or no-parking.</p>
+          </div>
+          <div class="p-4 rounded-xl bg-slate-950/70 border border-violet-400/25 space-y-1.5">
+            <div class="text-emerald-300 font-extrabold">3. Plate OCR &amp; Authenticity</div>
+            <p class="text-slate-300">Plate crops are read with EasyOCR + fuzzy-matched to Indian plates (<code class="text-emerald-300">AP09AB1234</code>), and scored 0–100 for EXIF, screenshot, and GPS match.</p>
+          </div>
+          <div class="p-4 rounded-xl bg-slate-950/70 border border-violet-400/25 space-y-1.5">
+            <div class="text-emerald-300 font-extrabold">4. Officer Review &amp; e-Challan</div>
+            <p class="text-slate-300">Scoped to the exact AP district. Officers verify annotated boxes and issue bilingual English + Telugu e-Challans with full citizen appeal rights.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- All Violations (Critical/Harmful to Minor) -->
+      <div class="ck-card glass-gov rounded-2xl p-5 sm:p-6 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <span class="text-xs font-bold uppercase tracking-wider text-violet-300">Andhra Pradesh MV Act Catalog</span>
+            <h2 class="text-xl font-extrabold text-white mt-0.5">All Covered Violations — Critical / Harmful to Minor Offences</h2>
+          </div>
+          <span class="text-xs text-slate-300">Config-driven via <code class="text-emerald-300">/config/violations.json</code></span>
+        </div>
+        <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+          <template x-for="v in violationsCatalog" :key="v.id">
+            <article class="p-4 rounded-xl bg-slate-950/70 border border-violet-400/25 flex flex-col justify-between gap-2">
+              <div class="space-y-1">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="font-bold text-white text-sm" x-text="v.name"></span>
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase shrink-0"
+                    :class="v.default_severity === 'critical' ? 'bg-rose-500/25 text-rose-200 border border-rose-400/40' : (v.default_severity === 'high' ? 'bg-amber-500/25 text-amber-200 border border-amber-400/40' : 'bg-emerald-500/20 text-emerald-200 border border-emerald-400/40')"
+                    x-text="v.default_severity === 'critical' ? 'Critical / Harmful' : (v.default_severity === 'high' ? 'High Risk' : 'Minor / Standard')"></span>
+                </div>
+                <p class="text-slate-300" x-text="v.subtype"></p>
+              </div>
+              <div class="pt-2 border-t border-violet-400/15 flex items-center justify-between text-[11px]">
+                <span class="text-violet-200 font-medium" x-text="v.fine_section"></span>
+                <strong class="text-emerald-300 tabular-nums" x-text="v.fine_amount_inr ? `₹${v.fine_amount_inr.toLocaleString('en-IN')}` : 'Officer Review'"></strong>
+              </div>
+            </article>
+          </template>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="w-full px-4 py-6 text-center text-xs text-slate-400" data-i18n="footer_note">
+    ChallanKarta • Official Citizen Road Safety Platform for Andhra Pradesh • Zero Fees, Tamper-Evident Audit Log
+  </footer>
+
+  <script>
+    function captureApp() {
+      return {
+        stage: 'input',
+        mode: 'gallery',
+        isDragging: false,
+        wasmStatus: '✓ Ready',
+        deviceFp: window.ChallanKarta.getDeviceFingerprint(),
+        rate: { daily_used: 0, daily_limit: 10, daily_remaining: 10, reputation_score: 100 },
+        gps: { lat: null, lng: null, accuracy_m: null, districtHint: 'Andhra Pradesh', statusText: 'Detecting GPS location...' },
+        selectedFiles: [],
+        audioFile: null,
+        audioPreviewUrl: '',
+        wavesurfer: null,
+        citizenClaimed: '',
+        quickClaims: ['parked in no parking zone', 'blocked the ambulance', 'fake POLICE sticker', 'loud silencer'],
+        cameraStream: null,
+        cameraActive: false,
+        facingMode: 'environment',
+        liveAiActive: false,
+        liveWs: null,
+        liveTimer: null,
+        liveBusy: false,
+        liveNarration: '',
+        liveLatencyMs: 0,
+        liveFindingsCount: 0,
+        violationsCatalog: [],
+        publicStats: { total_reports: 0, total_challans: 0, avg_authenticity: 90, by_district: [], by_violation: [] },
+        isRecordingVideo: false,
+        videoRecorder: null,
+        recordSeconds: 0,
+        recordTimer: null,
+        isRecordingAudio: false,
+        audioRecorder: null,
+        micStream: null,
+        micRaf: null,
+        errorMsg: '',
+        report: {},
+        autoSendSos: localStorage.getItem('ck_auto_send_sos') !== 'false',
+        precheckAiBlocked: false,
+        precheckAiMessage: '',
+        selectedComplaintIds: [],
+        submittedBatchIds: [],
+        analysisStepLabel: 'Uploading...',
+        currentStepIndex: 0,
+        stepNames: [
+          { key: 'uploading', label: 'Uploading' },
+          { key: 'detecting', label: 'Detecting' },
+          { key: 'reading_plate', label: 'Plate OCR' },
+          { key: 'scoring', label: 'Scoring' },
+          { key: 'done', label: 'Ready' },
+        ],
+        confirming: false,
+        leafletMap: null,
+        leafletMarker: null,
+        districtsList: [],
+        distDdOpen: false,
+        distSearch: '',
+        selectedTown: '',
+        activeUser: window.ChallanKarta.getCitizenUser() || window.ChallanKarta.getAuthUser(),
+        httpsSwitchUrl: (!window.isSecureContext && window.location.hostname !== 'localhost') ? `https://${window.location.hostname}:8443${window.location.pathname}` : '',
+
+        async init() {
+          window.initChallanKarta3D('bg-canvas');
+          window.ChallanKarta.animateEntrance('.ck-card');
+          this.loadDistrictsConfig();
+          this.requestGPS();
+          await Promise.all([this.fetchRateStatus(), this.loadViolationsCatalog(), this.loadPublicStats()]);
+        },
+
+        canUpload() {
+          return window.ChallanKarta.isLoggedIn();
+        },
+
+        guardUploadClick(ev) {
+          if (this.canUpload()) return true;
+          if (ev) ev.preventDefault();
+          this.errorMsg = 'Login required to upload evidence. Redirecting to login...';
+          window.ChallanKarta.requireLoginRedirect('Please log in first to upload traffic violations.');
+          return false;
+        },
+
+        async loadDistrictsConfig() {
+          try {
+            const res = await fetch('/api/config/districts');
+            if (res.ok) this.districtsList = (await res.json()).districts || [];
+          } catch {}
+        },
+
+        filteredDistricts() {
+          const q = (this.distSearch || '').trim().toLowerCase();
+          if (!q) return this.districtsList;
+          return this.districtsList.filter((d) =>
+            d.name.toLowerCase().includes(q) ||
+            (d.hq || '').toLowerCase().includes(q) ||
+            (d.code || '').toLowerCase().includes(q) ||
+            (d.cities || []).some((c) => c.toLowerCase().includes(q))
+          );
+        },
+
+        selectTownFallback(name) {
+          if (!name) return;
+          const found = this.districtsList.find((d) => d.name === name);
+          if (!found || !found.center) return;
+          this.selectedTown = found.name;
+          this.gps.lat = found.center[0];
+          this.gps.lng = found.center[1];
+          this.gps.accuracy_m = 50;
+          this.gps.districtHint = found.name;
+          this.gps.statusText = `Pinned: ${found.name}`;
+        },
+
+        async loadViolationsCatalog() {
+          try {
+            const res = await fetch('/api/config/violations');
+            if (res.ok) {
+              const data = await res.json();
+              this.violationsCatalog = (data.violations || []).filter((v) => v.id !== 'unclassified_review');
+            }
+          } catch {}
+        },
+
+        async loadPublicStats() {
+          try {
+            const res = await fetch('/api/public/stats');
+            if (res.ok) this.publicStats = await res.json();
+          } catch {}
+        },
+
+        hasVideo() {
+          return this.selectedFiles.some((f) => !f.isImage) || this.isRecordingVideo;
+        },
+
+        async fetchRateStatus() {
+          try {
+            const res = await fetch(`/api/reporter/status?device_fp=${encodeURIComponent(this.deviceFp)}`);
+            if (res.ok) this.rate = await res.json();
+          } catch {}
+        },
+
+        toggleAutoSendSos() {
+          localStorage.setItem('ck_auto_send_sos', this.autoSendSos ? 'true' : 'false');
+        },
+
+        async applyLastOrIpFallbackGps() {
+          try {
+            const cached = JSON.parse(localStorage.getItem('ck_last_good_gps') || 'null');
+            if (cached && cached.lat && cached.lng) {
+              this.gps.lat = cached.lat;
+              this.gps.lng = cached.lng;
+              this.gps.accuracy_m = cached.accuracy_m || 150;
+              this.gps.districtHint = cached.districtHint || this.gps.districtHint;
+              this.gps.statusText = `Using past GPS (${this.gps.districtHint})`;
+              return;
+            }
+          } catch {}
+          try {
+            const r = await fetch('/api/geo/ip-fallback');
+            if (r.ok) {
+              const d = await r.json();
+              this.gps.lat = d.lat || 16.5787;
+              this.gps.lng = d.lng || 82.0061;
+              this.gps.accuracy_m = 500;
+              this.gps.districtHint = d.district ? `${d.district} District` : 'Andhra Pradesh';
+              this.gps.statusText = `PC Region Lock (${d.city || d.district || 'AP'})`;
+              return;
+            }
+          } catch {}
+          this.gps.lat = this.gps.lat || 16.5787;
+          this.gps.lng = this.gps.lng || 82.0061;
+          this.gps.accuracy_m = 500;
+          this.gps.statusText = 'Using fallback location';
+        },
+
+        requestGPS() {
+          // Immediately pre-load past known GPS so slow/denied geolocation never blocks presentation
+          try {
+            const cached = JSON.parse(localStorage.getItem('ck_last_good_gps') || 'null');
+            if (cached && cached.lat && cached.lng && !this.gps.lat) {
+              this.gps.lat = cached.lat;
+              this.gps.lng = cached.lng;
+              this.gps.accuracy_m = cached.accuracy_m || 150;
+              this.gps.districtHint = cached.districtHint || this.gps.districtHint;
+            }
+          } catch {}
+          if (!navigator.geolocation) {
+            this.applyLastOrIpFallbackGps();
+            return;
+          }
+          this.gps.statusText = this.gps.lat ? `Cached GPS (±${this.gps.accuracy_m || 150}m) • Updating...` : 'Locking GPS...';
+          navigator.geolocation.getCurrentPosition(
+            async (pos) => {
+              this.gps.lat = pos.coords.latitude;
+              this.gps.lng = pos.coords.longitude;
+              this.gps.accuracy_m = Math.round(pos.coords.accuracy || 15);
+              this.gps.statusText = `Locked (±${this.gps.accuracy_m}m)`;
+              try {
+                const g = await fetch(`/api/geocode/reverse?lat=${this.gps.lat}&lng=${this.gps.lng}`);
+                if (g.ok) {
+                  const gd = await g.json();
+                  this.gps.districtHint = gd.district ? `${gd.district} District` : 'Andhra Pradesh';
+                }
+              } catch {}
+              try {
+                localStorage.setItem('ck_last_good_gps', JSON.stringify({
+                  lat: this.gps.lat, lng: this.gps.lng, accuracy_m: this.gps.accuracy_m,
+                  districtHint: this.gps.districtHint, ts: Date.now(),
+                }));
+              } catch {}
+            },
+            () => {
+              this.applyLastOrIpFallbackGps();
+            },
+            { enableHighAccuracy: true, timeout: 6000, maximumAge: 60000 }
+          );
+        },
+
+        switchMode(m) {
+          if (m === 'camera' && !this.guardUploadClick()) return;
+          this.mode = m;
+          if (m !== 'camera') this.stopCamera();
+        },
+
+        async startCamera() {
+          this.errorMsg = '';
+          try {
+            this.stopCamera();
+            this.cameraStream = await navigator.mediaDevices.getUserMedia({
+              video: { facingMode: { ideal: this.facingMode }, width: { ideal: 1280 } },
+              audio: false,
+            });
+            this.$refs.liveVideo.srcObject = this.cameraStream;
+            this.cameraActive = true;
+          } catch (err) {
+            this.errorMsg = 'Camera access denied or unavailable: ' + err.message;
+          }
+        },
+
+        stopCamera() {
+          this.stopLiveAI();
+          if (this.cameraStream) {
+            this.cameraStream.getTracks().forEach((t) => t.stop());
+            this.cameraStream = null;
+          }
+          this.cameraActive = false;
+        },
+
+        toggleLiveAI() {
+          if (this.liveAiActive) this.stopLiveAI();
+          else this.startLiveAI();
+        },
+
+        startLiveAI() {
+          if (!this.cameraActive) return;
+          const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+          this.liveWs = new WebSocket(`${proto}//${window.location.host}/ws/live-detect`);
+          this.liveAiActive = true;
+          this.liveNarration = 'Connecting to Live AI Vision...';
+          this.liveWs.onopen = () => {
+            this.liveNarration = 'Live AI Vision active — scanning camera feed...';
+            this.liveTimer = setInterval(() => this.sendLiveFrame(), 850);
+          };
+          this.liveWs.onmessage = (ev) => {
+            this.liveBusy = false;
+            try {
+              const data = JSON.parse(ev.data);
+              this.liveNarration = data.narration || '';
+              this.liveLatencyMs = data.inference_ms || 0;
+              this.liveFindingsCount = (data.findings || []).length;
+              this.drawLiveBoxes(data);
+            } catch {}
+          };
+          this.liveWs.onclose = () => { this.stopLiveAI(); };
+        },
+
+        stopLiveAI() {
+          this.liveAiActive = false;
+          this.liveBusy = false;
+          if (this.liveTimer) { clearInterval(this.liveTimer); this.liveTimer = null; }
+          if (this.liveWs) { try { this.liveWs.close(); } catch {} this.liveWs = null; }
+          const ov = this.$refs.liveOverlay;
+          if (ov) ov.getContext('2d').clearRect(0, 0, ov.width, ov.height);
+        },
+
+        sendLiveFrame() {
+          if (!this.liveAiActive || this.liveBusy || !this.liveWs || this.liveWs.readyState !== 1) return;
+          const v = this.$refs.liveVideo;
+          if (!v || !v.videoWidth) return;
+          this.liveBusy = true;
+          const off = document.createElement('canvas');
+          const scale = Math.min(1, 480 / v.videoWidth);
+          off.width = Math.round(v.videoWidth * scale);
+          off.height = Math.round(v.videoHeight * scale);
+          off.getContext('2d').drawImage(v, 0, 0, off.width, off.height);
+          off.toBlob((blob) => {
+            if (blob && this.liveWs && this.liveWs.readyState === 1) this.liveWs.send(blob);
+            else this.liveBusy = false;
+          }, 'image/jpeg', 0.65);
+        },
+
+        drawLiveBoxes(data) {
+          const ov = this.$refs.liveOverlay;
+          const v = this.$refs.liveVideo;
+          if (!ov || !v) return;
+          ov.width = v.clientWidth || 640;
+          ov.height = v.clientHeight || 360;
+          const ctx = ov.getContext('2d');
+          ctx.clearRect(0, 0, ov.width, ov.height);
+          const sx = ov.width / (data.frame_width || ov.width);
+          const sy = ov.height / (data.frame_height || ov.height);
+          for (const d of (data.detections || [])) {
+            const [x1, y1, x2, y2] = d.box || [];
+            if (x2 == null) continue;
+            const isViol = d.kind === 'violation';
+            ctx.strokeStyle = isViol ? '#fb7185' : '#34d399';
+            ctx.lineWidth = 2.5;
+            ctx.strokeRect(x1 * sx, y1 * sy, (x2 - x1) * sx, (y2 - y1) * sy);
+            const lbl = `${d.label} ${Math.round((d.confidence || 0) * 100)}%`;
+            ctx.fillStyle = isViol ? 'rgba(225,29,72,0.88)' : 'rgba(16,185,129,0.88)';
+            ctx.font = 'bold 11px sans-serif';
+            const tw = ctx.measureText(lbl).width + 10;
+            const ly = Math.max(16, y1 * sy);
+            ctx.fillRect(x1 * sx, ly - 16, tw, 16);
+            ctx.fillStyle = '#ffffff';
+            ctx.fillText(lbl, x1 * sx + 5, ly - 4);
+          }
+        },
+
+        flipCamera() {
+          this.facingMode = this.facingMode === 'environment' ? 'user' : 'environment';
+          this.startCamera();
+        },
+
+        async snapPhoto() {
+          if (!this.cameraActive || this.selectedFiles.length >= 5) return;
+          const v = this.$refs.liveVideo;
+          const canvas = document.createElement('canvas');
+          canvas.width = v.videoWidth || 1280;
+          canvas.height = v.videoHeight || 720;
+          canvas.getContext('2d').drawImage(v, 0, 0, canvas.width, canvas.height);
+          const blob = await new Promise((r) => canvas.toBlob(r, 'image/jpeg', 0.85));
+          const rawFile = new File([blob], `live_${Date.now()}.jpg`, { type: 'image/jpeg' });
+          await this._ingestFiles([rawFile], true);
+        },
+
+        startVideoRecord() {
+          if (!this.cameraStream || this.selectedFiles.length >= 5) return;
+          const chunks = [];
+          this.videoRecorder = new MediaRecorder(this.cameraStream);
+          this.videoRecorder.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+          this.videoRecorder.onstop = () => {
+            clearInterval(this.recordTimer);
+            this.isRecordingVideo = false;
+            const blob = new Blob(chunks, { type: 'video/webm' });
+            const f = new File([blob], `live_clip_${Date.now()}.webm`, { type: 'video/webm' });
+            this.selectedFiles.push({
+              uid: Math.random().toString(36).slice(2),
+              file: f,
+              isImage: false,
+              isLiveCapture: true,
+              wasmBadge: 'LIVE VIDEO',
+              previewUrl: URL.createObjectURL(blob),
+            });
+          };
+          this.recordSeconds = 0;
+          this.isRecordingVideo = true;
+          this.videoRecorder.start();
+          this.recordTimer = setInterval(() => {
+            this.recordSeconds++;
+            if (this.recordSeconds >= 10) this.stopVideoRecord();
+          }, 1000);
+        },
+
+        stopVideoRecord() {
+          if (this.videoRecorder && this.videoRecorder.state !== 'inactive') {
+            this.videoRecorder.stop();
+          }
+        },
+
+        async handleDrop(e) {
+          this.isDragging = false;
+          if (!this.guardUploadClick()) return;
+          const files = Array.from(e.dataTransfer?.files || []);
+          await this._ingestFiles(files);
+        },
+
+        async handleGalleryFiles(e) {
+          if (!this.guardUploadClick()) { e.target.value = ''; return; }
+          const files = Array.from(e.target.files || []);
+          await this._ingestFiles(files);
+          e.target.value = '';
+        },
+
+        async _ingestFiles(files, fromLiveCamera = false) {
+          this.errorMsg = '';
+          const slots = Math.max(0, 5 - this.selectedFiles.length);
+          const candidates = files.filter((f) => f.type.startsWith('image/') || f.type.startsWith('video/')).slice(0, slots);
+          const processed = await Promise.all(candidates.map(async (f) => {
+            const isImg = f.type.startsWith('image/');
+            let wasmBadge = fromLiveCamera ? 'LIVE VIDEO' : 'VIDEO';
+            const [q, metaHint, finalFile] = await Promise.all([
+              isImg && window.ChallanKartaAccel ? window.ChallanKartaAccel.analyzeImageFast(f) : Promise.resolve(null),
+              (!fromLiveCamera && isImg && window.ChallanKarta.extractMetadataHint) ? window.ChallanKarta.extractMetadataHint(f) : Promise.resolve(''),
+              isImg ? window.ChallanKarta.compressImageFile(f) : Promise.resolve(f),
+            ]);
+            let aiBlocked = false;
+            let aiLabel = '';
+            if (isImg && !fromLiveCamera) {
+              try {
+                const pf = new FormData();
+                pf.append('file', f);
+                if (metaHint) pf.append('client_metadata_hint', metaHint);
+                const pr = await fetch('/api/reports/check-ai', { method: 'POST', body: pf });
+                if (pr.ok) {
+                  const pj = await pr.json();
+                  if (pj.submission_blocked) {
+                    aiBlocked = true;
+                    aiLabel = pj.ai_label || 'AI-Generated / Edited Image Detected';
+                  }
+                }
+              } catch {}
+            }
+            if (q) {
+              wasmBadge = fromLiveCamera ? 'LIVE REAL' : (aiBlocked ? '🚫 AI IMAGE' : (q.ok ? '✓ Clear Photo' : 'Low Light'));
+              this.wasmStatus = fromLiveCamera ? '✓ Live Camera Verified' : (aiBlocked ? '🚫 AI Image Blocked' : (q.ok ? '✓ Clear Photo' : 'Low Light Warning'));
+            }
+            return {
+              isLiveCapture: Boolean(fromLiveCamera),
+              uid: Math.random().toString(36).slice(2),
+              file: finalFile,
+              origName: f.name || 'evidence.jpg',
+              metaHint: metaHint || '',
+              aiBlocked,
+              aiLabel,
+              isImage: isImg,
+              wasmBadge,
+              previewUrl: URL.createObjectURL(finalFile),
+            };
+          }));
+          this.selectedFiles.push(...processed);
+          this._refreshPrecheckBlock();
+        },
+
+        _refreshPrecheckBlock() {
+          const hit = this.selectedFiles.find((i) => i.aiBlocked);
+          this.precheckAiBlocked = Boolean(hit);
+          this.precheckAiMessage = hit ? (hit.aiLabel || 'AI-generated or AI-edited image detected.') : '';
+        },
+
+        removeFile(idx) {
+          const item = this.selectedFiles[idx];
+          if (item) URL.revokeObjectURL(item.previewUrl);
+          this.selectedFiles.splice(idx, 1);
+          this._refreshPrecheckBlock();
+        },
+
+        clearFiles() {
+          this.selectedFiles.forEach((i) => URL.revokeObjectURL(i.previewUrl));
+          this.selectedFiles = [];
+          this._refreshPrecheckBlock();
+        },
+
+        async startAudioRecord() {
+          try {
+            this.micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            const chunks = [];
+            this.audioRecorder = new MediaRecorder(this.micStream);
+            this.audioRecorder.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+            this.audioRecorder.onstop = () => {
+              this.isRecordingAudio = false;
+              cancelAnimationFrame(this.micRaf);
+              this.micStream.getTracks().forEach((t) => t.stop());
+              const blob = new Blob(chunks, { type: 'audio/webm' });
+              const f = new File([blob], `silencer_${Date.now()}.webm`, { type: 'audio/webm' });
+              this.loadAudioPreview(f);
+            };
+            this.isRecordingAudio = true;
+            this.audioRecorder.start();
+            this.drawMicVisualizer(this.micStream);
+          } catch (err) {
+            this.errorMsg = 'Microphone unavailable: ' + err.message;
+          }
+        },
+
+        stopAudioRecord() {
+          if (this.audioRecorder && this.audioRecorder.state !== 'inactive') {
+            this.audioRecorder.stop();
+          }
+        },
+
+        drawMicVisualizer(stream) {
+          const ctx = new (window.AudioContext || window.webkitAudioContext)();
+          const src = ctx.createMediaStreamSource(stream);
+          const analyser = ctx.createAnalyser();
+          analyser.fftSize = 1024;
+          src.connect(analyser);
+          const data = new Uint8Array(analyser.fftSize);
+          const canvas = this.$refs.micCanvas;
+          const cctx = canvas.getContext('2d');
+          const draw = () => {
+            if (!this.isRecordingAudio) return;
+            this.micRaf = requestAnimationFrame(draw);
+            analyser.getByteTimeDomainData(data);
+            cctx.fillStyle = '#090516';
+            cctx.fillRect(0, 0, canvas.width, canvas.height);
+            cctx.lineWidth = 2;
+            cctx.strokeStyle = '#34d399';
+            cctx.beginPath();
+            const slice = canvas.width / data.length;
+            let x = 0;
+            for (let i = 0; i < data.length; i++) {
+              const y = ((data[i] / 128.0) * canvas.height) / 2;
+              if (i === 0) cctx.moveTo(x, y);
+              else cctx.lineTo(x, y);
+              x += slice;
+            }
+            cctx.stroke();
+          };
+          draw();
+        },
+
+        handleAudioFile(e) {
+          const f = e.target.files?.[0];
+          if (f) this.loadAudioPreview(f);
+        },
+
+        loadAudioPreview(file) {
+          this.audioFile = file;
+          if (this.audioPreviewUrl) URL.revokeObjectURL(this.audioPreviewUrl);
+          this.audioPreviewUrl = URL.createObjectURL(file);
+          this.$nextTick(() => {
+            if (this.wavesurfer) this.wavesurfer.destroy();
+            if (typeof WaveSurfer !== 'undefined') {
+              this.wavesurfer = WaveSurfer.create({
+                container: this.$refs.waveformEl,
+                waveColor: '#a78bfa',
+                progressColor: '#10b981',
+                height: 44,
+                url: this.audioPreviewUrl,
+              });
+            }
+          });
+        },
+
+        toggleWavePlay() {
+          if (this.wavesurfer) this.wavesurfer.playPause();
+        },
+
+        clearAudio() {
+          if (this.wavesurfer) { this.wavesurfer.destroy(); this.wavesurfer = null; }
+          if (this.audioPreviewUrl) URL.revokeObjectURL(this.audioPreviewUrl);
+          this.audioFile = null;
+          this.audioPreviewUrl = '';
+        },
+
+        async submitForAnalysis() {
+          if (!this.guardUploadClick()) return;
+          if (this.precheckAiBlocked) {
+            this.errorMsg = `Blocked: ${this.precheckAiMessage}`;
+            return;
+          }
+          this.errorMsg = '';
+          this.stopCamera();
+          const form = new FormData();
+          this.selectedFiles.forEach((item) => form.append('files', item.file));
+          if (this.audioFile) form.append('audio', this.audioFile);
+          if (this.gps.lat !== null) form.append('device_lat', this.gps.lat);
+          if (this.gps.lng !== null) form.append('device_lng', this.gps.lng);
+          if (this.gps.accuracy_m !== null) form.append('device_accuracy_m', this.gps.accuracy_m);
+          form.append('claimed_time', new Date().toISOString());
+          form.append('citizen_claimed', this.citizenClaimed);
+          form.append('device_fp', this.deviceFp);
+          const mergedHint = this.selectedFiles.map((i) => i.metaHint || '').filter(Boolean).join(' || ');
+          if (mergedHint) form.append('client_metadata_hint', mergedHint.slice(0, 12000));
+          if (this.selectedFiles[0]?.origName) form.append('original_filename', this.selectedFiles[0].origName);
+          form.append('auto_send_sos', localStorage.getItem('ck_auto_send_sos') !== 'false' ? 'true' : 'false');
+          form.append('is_live_capture', this.selectedFiles.length > 0 && this.selectedFiles.every((i) => i.isLiveCapture) ? 'true' : 'false');
+
+          try {
+            const res = await fetch('/api/reports/analyze', {
+              method: 'POST',
+              headers: window.ChallanKarta.getUploadAuthHeaders(),
+              body: form,
+            });
+            if (res.status === 401) { window.ChallanKarta.requireLoginRedirect('Login required to upload violations.'); return; }
+            const data = await res.json();
+            if (!res.ok) {
+              this.errorMsg = data.detail || 'Upload failed';
+              return;
+            }
+            if (data.rate_limit) this.rate = data.rate_limit;
+            this.stage = 'analyzing';
+            this.pollStatus(data.report_id);
+          } catch (err) {
+            this.errorMsg = 'Network error: ' + err.message;
+          }
+        },
+
+        isReportAiBlocked() {
+          return Boolean(
+            this.report?.is_ai_blocked
+            || this.report?.status === 'AI_BLOCKED'
+            || this.report?.ai_detection?.submission_blocked
+          );
+        },
+
+        isReportInvalid() {
+          return Boolean(
+            this.report?.status === 'INVALID_EVIDENCE'
+            || this.report?.is_evidence_valid === false
+          );
+        },
+
+        isReportHidden() {
+          return this.isReportAiBlocked() || this.isReportInvalid();
+        },
+
+        needsMoreEvidence() {
+          return Boolean(
+            !this.isReportHidden()
+            && (this.report?.status === 'NEEDS_MORE_EVIDENCE' || this.report?.evidence_decision?.request_video)
+          );
+        },
+
+        hasMultipleVehicles() {
+          return (this.report?.complaints || []).length > 0;
+        },
+
+        eligibleComplaintsCount() {
+          return (this.report?.complaints || []).filter((c) => c.eligible_for_complaint).length;
+        },
+
+        toggleComplaintId(itemId) {
+          const i = this.selectedComplaintIds.indexOf(itemId);
+          if (i >= 0) this.selectedComplaintIds.splice(i, 1);
+          else this.selectedComplaintIds.push(itemId);
+        },
+
+        selectAllEligibleComplaints() {
+          this.selectedComplaintIds = (this.report?.complaints || [])
+            .filter((c) => c.eligible_for_complaint && !this.isReportAiBlocked())
+            .map((c) => c.item_id);
+        },
+
+        async pollStatus(reportId) {
+          const stepOrder = ['uploading', 'detecting', 'reading_plate', 'scoring', 'done'];
+          const timer = setInterval(async () => {
+            try {
+              const res = await fetch(`/api/reports/${reportId}/status`);
+              if (!res.ok) return;
+              const r = await res.json();
+              const idx = stepOrder.indexOf(r.analysis_step);
+              if (idx >= 0) this.currentStepIndex = idx;
+              this.analysisStepLabel = (r.analysis_step || 'processing').replace('_', ' ');
+              if (r.analysis_step === 'done' || r.analysis_step === 'error') {
+                clearInterval(timer);
+                this.report = r;
+                const autoSosOn = localStorage.getItem('ck_auto_send_sos') !== 'false';
+                if (autoSosOn && r.auto_sos_id && r.incident_analysis?.auto_route_to_sos && !r.is_ai_blocked) {
+                  window.location.href = `/sos?auto_id=${encodeURIComponent(r.auto_sos_id)}`;
+                  return;
+                }
+                const comps = r.complaints || [];
+                if (r.is_ai_blocked || r.status === 'AI_BLOCKED' || r.ai_detection?.submission_blocked || r.status === 'INVALID_EVIDENCE' || r.is_evidence_valid === false) {
+                  this.selectedComplaintIds = [];
+                  this.stage = 'review';
+                  return;
+                } else {
+                  const preSel = comps.filter((c) => c.eligible_for_complaint && c.selected).map((c) => c.item_id);
+                  this.selectedComplaintIds = preSel.length > 0
+                    ? preSel
+                    : comps.filter((c) => c.eligible_for_complaint).map((c) => c.item_id);
+                }
+                this.stage = 'review';
+                this.$nextTick(() => this.initConfirmMap());
+              }
+            } catch {}
+          }, 180);
+        },
+
+        initConfirmMap() {
+          const el = document.getElementById('confirm-map');
+          if (!el || typeof L === 'undefined') return;
+          if (this.leafletMap) { this.leafletMap.remove(); this.leafletMap = null; }
+
+          const lat = this.report.lat || 15.8281;
+          const lng = this.report.lng || 78.0373;
+          this.leafletMap = L.map(el).setView([lat, lng], this.report.lat ? 16 : 7);
+          L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '&copy; OpenStreetMap',
+          }).addTo(this.leafletMap);
+
+          if (this.report.lat) {
+            const draggable = this.report.location_tier !== 'A';
+            this.leafletMarker = L.marker([lat, lng], { draggable }).addTo(this.leafletMap);
+            if (draggable) {
+              this.leafletMarker.on('dragend', async (ev) => {
+                const pos = ev.target.getLatLng();
+                await this.patchLocation(pos.lat, pos.lng, 'manual');
+              });
+            }
+          }
+        },
+
+        retryLocationForReport() {
+          if (!navigator.geolocation) {
+            this.errorMsg = 'Geolocation is unsupported in this browser.';
+            return;
+          }
+          navigator.geolocation.getCurrentPosition(
+            async (pos) => {
+              this.gps.lat = pos.coords.latitude;
+              this.gps.lng = pos.coords.longitude;
+              this.gps.accuracy_m = Math.round(pos.coords.accuracy || 15);
+              await this.patchLocation(pos.coords.latitude, pos.coords.longitude, 'device');
+            },
+            () => {
+              this.errorMsg = 'Please allow location permission in browser settings and click Enable Location again.';
+            },
+            { enableHighAccuracy: true, timeout: 8000 }
+          );
+        },
+
+        async patchLocation(lat, lng, source) {
+          const res = await fetch(`/api/reports/${this.report.id}/location`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json', ...window.ChallanKarta.getUploadAuthHeaders() },
+            body: JSON.stringify({ lat, lng, accuracy_m: this.gps.accuracy_m || 15, source }),
+          });
+          if (res.ok) {
+            this.report = await res.json();
+            this.$nextTick(() => this.initConfirmMap());
+          }
+        },
+
+        async confirmSubmit(manualReviewOnly = false) {
+          if (this.isReportAiBlocked()) {
+            this.errorMsg = `Submission blocked: ${this.report.ai_detection?.ai_label || 'AI-generated or AI-edited image detected.'}`;
+            return;
+          }
+          if (this.needsMoreEvidence() && !manualReviewOnly) {
+            this.errorMsg = 'This case needs a 5–10s video clip before auto-fine submission. Use "Upload 5–10s Video Evidence" or "Submit for Manual Review Only".';
+            return;
+          }
+          this.errorMsg = '';
+          this.confirming = true;
+          try {
+            const useMulti = this.hasMultipleVehicles() && this.selectedComplaintIds.length > 0;
+            const endpoint = useMulti
+              ? `/api/reports/${this.report.id}/confirm-multiple`
+              : `/api/reports/${this.report.id}/confirm${manualReviewOnly ? '?manual_review_only=true' : ''}`;
+            const fetchOpts = useMulti
+              ? {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json', ...window.ChallanKarta.getUploadAuthHeaders() },
+                  body: JSON.stringify({ item_ids: this.selectedComplaintIds, manual_review_only: Boolean(manualReviewOnly) }),
+                }
+              : {
+                  method: 'POST',
+                  headers: window.ChallanKarta.getUploadAuthHeaders(),
+                };
+            const res = await fetch(endpoint, fetchOpts);
+            const data = await res.json();
+            if (!res.ok) {
+              this.errorMsg = data.detail || 'Could not confirm report';
+              return;
+            }
+            if (useMulti && data.submitted_reports?.[0]) {
+              this.report = data.submitted_reports[0];
+              this.submittedBatchIds = data.submitted_ids || [this.report.id];
+            } else {
+              this.report = data;
+              this.submittedBatchIds = [data.id || this.report.id];
+            }
+            this.stage = 'submitted';
+          } finally {
+            this.confirming = false;
+          }
+        },
+
+        resetFlow() {
+          this.clearFiles();
+          this.clearAudio();
+          this.citizenClaimed = '';
+          this.errorMsg = '';
+          this.report = {};
+          this.selectedComplaintIds = [];
+          this.submittedBatchIds = [];
+          this.precheckAiBlocked = false;
+          this.precheckAiMessage = '';
+          this.currentStepIndex = 0;
+          this.stage = 'input';
+          this.fetchRateStatus();
+          this.loadPublicStats();
+        },
+      };
+    }
+  </script>
+</body>
+</html>

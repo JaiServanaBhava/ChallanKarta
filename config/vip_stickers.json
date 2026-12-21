@@ -1,0 +1,66 @@
+{
+  "description": "Authorized Official MLA, MP & Essential Service Vehicle Sticker Registry for cross-verification",
+  "sticker_keywords": {
+    "MP": ["MP", "M.P", "LOK SABHA", "RAJYA SABHA", "PARLIAMENT", "MEMBER OF PARLIAMENT"],
+    "MLA": ["MLA", "M.L.A", "LEGISLATIVE ASSEMBLY", "AP ASSEMBLY", "VIDHANA SABHA", "EX-MLA", "MLC"],
+    "GOVT": ["GOVT", "AP GOVT", "GOVERNMENT", "MINISTER", "COLLECTOR", "MAGISTRATE"],
+    "POLICE": ["POLICE", "AP POLICE", "IPS"],
+    "PRESS": ["PRESS", "MEDIA"]
+  },
+  "authorized_vehicles": [
+    {
+      "plate": "AP09PA0001",
+      "sticker_type": "MP",
+      "designation": "Member of Parliament (Lok Sabha)",
+      "constituency": "Amalapuram Parliamentary Constituency",
+      "vehicle_class": "Car / SUV",
+      "valid_until": "2029-05-31",
+      "active": true
+    },
+    {
+      "plate": "AP28ML0108",
+      "sticker_type": "MLA",
+      "designation": "Member of Legislative Assembly",
+      "constituency": "Amalapuram Assembly",
+      "vehicle_class": "Car / SUV",
+      "valid_until": "2029-05-31",
+      "active": true
+    },
+    {
+      "plate": "AP21ML0222",
+      "sticker_type": "MLA",
+      "designation": "Member of Legislative Assembly",
+      "constituency": "Kurnool Assembly",
+      "vehicle_class": "Car / SUV",
+      "valid_until": "2029-05-31",
+      "active": true
+    },
+    {
+      "plate": "AP16MP0045",
+      "sticker_type": "MP",
+      "designation": "Member of Parliament",
+      "constituency": "Vijayawada Parliamentary Constituency",
+      "vehicle_class": "Car / SUV",
+      "valid_until": "2029-05-31",
+      "active": true
+    },
+    {
+      "plate": "AP39ML0012",
+      "sticker_type": "MLA",
+      "designation": "Member of Legislative Assembly",
+      "constituency": "Rajahmundry Rural",
+      "vehicle_class": "Car / SUV",
+      "valid_until": "2029-05-31",
+      "active": true
+    },
+    {
+      "plate": "AP21AP0100",
+      "sticker_type": "POLICE",
+      "designation": "Traffic Patrol Duty Vehicle",
+      "constituency": "Kurnool Traffic",
+      "vehicle_class": "Car / Motorcycle",
+      "valid_until": "2028-12-31",
+      "active": true
+    }
+  ]
+}
